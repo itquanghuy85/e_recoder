@@ -279,13 +279,17 @@ class RecorderController extends Notifier<RecorderState> {
         for (final t in j['touches'] as List) (t as num).toInt(),
       ];
       final tries = (j['tries'] as num?)?.toInt() ?? 0;
-      final draft = await ref.read(projectStoreProvider).load(uri);
-      // Twice is enough: a video that keeps killing the app while it is looked at is left as it is.
-      if (draft == null || tries >= 2) {
-        await store.remove(_pendingKey);
-        return;
-      }
-      await _buildFromTouches(draft, uri, touches, tries: tries + 1);
+      // Tracked like a live build: the editor and the result screen wait for it instead of opening the
+      // bare draft, which the build would then overwrite (or which would wipe the marks on close).
+      await _track(uri, () async {
+        final draft = await ref.read(projectStoreProvider).load(uri);
+        // Twice is enough: a video that keeps killing the app while it is looked at is left as it is.
+        if (draft == null || tries >= 2) {
+          await store.remove(_pendingKey);
+          return;
+        }
+        await _buildFromTouches(draft, uri, touches, tries: tries + 1);
+      }());
     } catch (_) {
       await store.remove(_pendingKey);
     }

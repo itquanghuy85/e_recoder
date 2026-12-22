@@ -48,6 +48,16 @@ _launch(Map<String, Object> prefs, {EditProject? saved}) async {
 }
 
 void main() {
+  test('while the resumed build runs, the editor is told to wait for it', () async {
+    final l = await _launch({'draft.pending': _pending()}, saved: _base());
+    final n = l.c.read(recorderProvider.notifier);
+    // The resume starts as a microtask at launch; let just that much run (the build itself awaits more).
+    await Future<void>.microtask(() {});
+    expect(n.draftBuildingFor, _uri);
+    await n.draftReady;
+    expect(n.draftBuildingFor, isNull);
+  });
+
   test(
     'a build cut short by the app being killed is finished at the next launch',
     () async {

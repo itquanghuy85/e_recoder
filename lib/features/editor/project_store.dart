@@ -42,10 +42,24 @@ class SqliteProjectStore implements ProjectStore {
       limit: 1,
     );
     if (rows.isEmpty) return null;
+    final json = rows.first['json'] as String;
     try {
-      return EditProject.decode(rows.first['json'] as String);
+      return EditProject.decode(json);
     } catch (_) {
-      // A project written by an incompatible build: start fresh rather than crash.
+      // A project this build cannot read (one bad field, or written by another build): the editor starts
+      // fresh rather than crash, and its next save replaces the row. Keep the original aside first, so the
+      // edit is never lost for good and can be recovered.
+      try {
+        await db.execute(
+          'CREATE TABLE IF NOT EXISTS projects_broken (id TEXT PRIMARY KEY, json TEXT NOT NULL, savedAt INTEGER NOT NULL)',
+        );
+        final now = DateTime.now().millisecondsSinceEpoch;
+        await db.insert('projects_broken', {
+          'id': '$id@$now',
+          'json': json,
+          'savedAt': now,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      } catch (_) {}
       return null;
     }
   }
@@ -70,10 +84,19 @@ class SqliteProjectStore implements ProjectStore {
 class MemoryProjectStore implements ProjectStore {
   final Map<String, String> data = {};
 
+  /// Rows that could not be read, kept aside like the real store does.
+  final List<String> broken = [];
+
   @override
   Future<EditProject?> load(String id) async {
     final s = data[id];
-    return s == null ? null : EditProject.decode(s);
+    if (s == null) return null;
+    try {
+      return EditProject.decode(s);
+    } catch (_) {
+      broken.add(s);
+      return null;
+    }
   }
 
   @override

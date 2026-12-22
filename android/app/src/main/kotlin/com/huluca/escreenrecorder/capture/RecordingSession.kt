@@ -61,14 +61,42 @@ class RecordingSession(
 
     @SuppressLint("MissingPermission")
     fun start() {
-        // Build audio sources first so we know whether the muxer needs an audio track.
-        if (audioEnabled) setupAudio()
-        val hasAudio = audioEnc != null
-        box = MuxerBox(outFile.absolutePath, needAudio = hasAudio)
+        try {
+            // Build audio sources first so we know whether the muxer needs an audio track.
+            if (audioEnabled) setupAudio()
+            val hasAudio = audioEnc != null
+            box = MuxerBox(outFile.absolutePath, needAudio = hasAudio)
 
-        setupVideo()
-        videoThread = Thread({ drainVideo() }, "esr-video").also { it.start() }
-        if (hasAudio) audioThread = Thread({ audioLoop() }, "esr-audio").also { it.start() }
+            setupVideo()
+            videoThread = Thread({ drainVideo() }, "esr-video").also { it.start() }
+            if (hasAudio) audioThread = Thread({ audioLoop() }, "esr-audio").also { it.start() }
+        } catch (e: Throwable) {
+            // A start that fails half way must hand back the encoders and microphones it already took, or
+            // every later recording fails for lack of codec instances until the app is restarted.
+            releaseAfterFailedStart()
+            throw e
+        }
+    }
+
+    private fun releaseAfterFailedStart() {
+        stopping = true
+        try { display?.release() } catch (_: Exception) {}
+        display = null
+        if (::videoEnc.isInitialized) {
+            try { videoEnc.stop() } catch (_: Exception) {}
+            try { videoEnc.release() } catch (_: Exception) {}
+        }
+        try { inputSurface?.release() } catch (_: Exception) {}
+        try { audioEnc?.stop() } catch (_: Exception) {}
+        try { audioEnc?.release() } catch (_: Exception) {}
+        audioEnc = null
+        for (r in listOf(sysRecord, micRecord)) {
+            try { r?.stop() } catch (_: Exception) {}
+            try { r?.release() } catch (_: Exception) {}
+        }
+        sysRecord = null
+        micRecord = null
+        if (::box.isInitialized) try { box.finish() } catch (_: Exception) {}
     }
 
     private fun setupVideo() {
