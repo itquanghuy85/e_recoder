@@ -75,12 +75,21 @@ class FakeRecorder implements NativeRecorder {
   /// Places [locateTouches] hands back, by time; a time not in it has no place.
   final Map<int, ({double x, double y})> touchPlaces = {};
 
+  /// Times in [touchPlaces] whose place is only guessed from what changed on screen (not a "show
+  /// taps" spot).
+  final Set<int> guessedPlaces = {};
+
   @override
   Future<List<RawTouch>> locateTouches(String uri, List<int> timesMs) async {
     calls.add('locateTouches:${timesMs.length}');
     return [
       for (final t in timesMs)
-        RawTouch(tMs: t, x: touchPlaces[t]?.x, y: touchPlaces[t]?.y),
+        RawTouch(
+          tMs: t,
+          x: touchPlaces[t]?.x,
+          y: touchPlaces[t]?.y,
+          exact: touchPlaces.containsKey(t) && !guessedPlaces.contains(t),
+        ),
     ];
   }
 

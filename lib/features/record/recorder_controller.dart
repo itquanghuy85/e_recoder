@@ -230,7 +230,13 @@ class RecorderController extends Notifier<RecorderState> {
     );
     try {
       {
-        final placed = await _native.locateTouches(uri, heard);
+        // Only a place seen exactly (the "show taps" spot) gets a mark and a zoom: one guessed from
+        // what changed on screen is often wrong (a calculator: the number line, not the key), and
+        // right after recording nobody reviews it.
+        final placed = [
+          for (final p in await _native.locateTouches(uri, heard))
+            p.exact ? p : p.withoutPlace(),
+        ];
         final events = TouchClassifier.classify(placed);
         diag(
       'autoMarks heard=${heard.length} placed='

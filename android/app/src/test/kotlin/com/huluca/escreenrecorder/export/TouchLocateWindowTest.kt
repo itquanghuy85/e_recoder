@@ -88,6 +88,8 @@ class TouchLocateWindowTest {
         val r = TouchScan.locateWith(src, listOf(1000L), dots = true).single()
         assertEquals(54.5 / w, r["x"] as Double, 0.02)
         assertEquals(120.5 / h, r["y"] as Double, 0.02)
+        // Exact: the automatic edit only marks places seen this way.
+        assertEquals("dot", r["via"])
         // Without show taps the same picture gives no place (it grows into a page change).
         assertEquals(-1.0, TouchScan.locateWith(src, listOf(1000L)).single()["x"] as Double, 0.0)
     }

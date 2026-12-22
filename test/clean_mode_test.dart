@@ -274,6 +274,21 @@ void main() {
       expect(fake.calls, contains('locateTouches:1'));
     });
 
+    // Found on a phone without "show taps": six calculator keys, six marks on the number line (what
+    // changed), none on the keys. A guessed place gets no mark and no zoom.
+    test('a place only guessed from the screen change gets no mark', () async {
+      final (_, fake, store) = await _make({'marker.mode': 1});
+      fake.touchPlaces[3000] = (x: 0.3, y: 0.6);
+      fake.touchPlaces[9000] = (x: 0.5, y: 0.2);
+      fake.guessedPlaces.add(9000);
+      fake.controller.add(withTouches([3000, 9000]));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final p = (await store.load('content://v/9'))!;
+      expect(p.markers.length, 1);
+      expect(p.markers.single.spec.x0, closeTo(0.3, 0.05));
+      expect(p.zooms.every((z) => (z.fy - 0.2).abs() > 0.05), isTrue);
+    });
+
     test('no tail known: the whole recording stays', () async {
       final (_, fake, store) = await _make({'marker.mode': 1});
       fake.controller.add(withTouches([]));

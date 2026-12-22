@@ -2144,7 +2144,17 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get resultTapsHint =>
-      'Marks off or missing? Turn on Show taps so every mark lands where you tapped.';
+      '“Show taps” is off, so the video only pauses at each step, with no touch marks. Turn it on to put each mark exactly where you pressed.';
+
+  @override
+  String get tapsOffTitle => 'Turn on “Show taps” for marks in the right place';
+
+  @override
+  String get tapsOffBody =>
+      'While it is off the app cannot tell where you pressed: the video only pauses at each step, with no touch marks and no zoom.';
+
+  @override
+  String get tapsOffContinue => 'Record without marks';
 
   @override
   String get resultTapsHow => 'How to turn it on';

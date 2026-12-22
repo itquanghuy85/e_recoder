@@ -200,6 +200,7 @@ object TouchScan {
                 null
             }
             var spot: DoubleArray? = null
+            var fromDot = false
             var changeMs = -1L
             var transition = false
             // "Show taps" on: Android draws a small round dot right where the finger lands, in a single
@@ -210,7 +211,7 @@ object TouchScan {
                 prev = f
                 if (!dots || f.ms <= t - 60 || f.ms > t + DOT_WINDOW_MS || p == null || p.w != f.w || p.h != f.h) continue
                 val dot = patch(p.luma, f.luma, f.w, f.h)
-                if (dot != null && dot[1] > BAR_TOP && dot[1] < 1 - BAR_BOTTOM) { spot = dot; break }
+                if (dot != null && dot[1] > BAR_TOP && dot[1] < 1 - BAR_BOTTOM) { spot = dot; fromDot = true; break }
             }
             for (f in frames) {
                 if (f.ms <= t || f.w != before.w || f.h != before.h) continue
@@ -247,6 +248,8 @@ object TouchScan {
                 "tMs" to t, "x" to (spot?.get(0) ?: -1.0), "y" to (spot?.get(1) ?: -1.0),
                 "durMs" to 0L, "dist" to if (swipe) SWIPE_DIST else 0.0,
                 "changeMs" to changeMs,
+                // "dot": the spot of "show taps", exact. "react": guessed from what changed on screen.
+                "via" to if (fromDot) "dot" else if (spot != null) "react" else "none",
             )
         }
     }
@@ -312,6 +315,7 @@ object TouchScan {
                     mapOf(
                         "tMs" to t, "x" to (spot?.get(0) ?: -1.0), "y" to (spot?.get(1) ?: -1.0),
                         "durMs" to 0L, "dist" to 0.0, "changeMs" to changeMs,
+                        "via" to if (spot != null) "react" else "none",
                     ),
                 )
             }

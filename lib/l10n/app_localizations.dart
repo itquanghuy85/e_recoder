@@ -4036,8 +4036,26 @@ abstract class AppL10n {
   /// No description provided for @resultTapsHint.
   ///
   /// In vi, this message translates to:
-  /// **'Dấu bị lệch hoặc thiếu? Bật Hiển thị lần chạm để dấu luôn đúng chỗ bạn bấm.'**
+  /// **'Chưa bật Hiển thị lần chạm nên video chỉ dừng hình ở từng bước, không có dấu chạm. Bật lên để dấu đặt đúng chỗ bạn bấm.'**
   String get resultTapsHint;
+
+  /// No description provided for @tapsOffTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật “Hiển thị lần chạm” để có dấu đúng chỗ bấm'**
+  String get tapsOffTitle;
+
+  /// No description provided for @tapsOffBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa bật thì app không biết bạn bấm ở đâu: video chỉ dừng hình ở từng bước, không có dấu chạm và không phóng to.'**
+  String get tapsOffBody;
+
+  /// No description provided for @tapsOffContinue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quay không dấu'**
+  String get tapsOffContinue;
 
   /// No description provided for @resultTapsHow.
   ///

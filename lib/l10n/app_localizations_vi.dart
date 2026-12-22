@@ -2140,7 +2140,17 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get resultTapsHint =>
-      'Dấu bị lệch hoặc thiếu? Bật Hiển thị lần chạm để dấu luôn đúng chỗ bạn bấm.';
+      'Chưa bật Hiển thị lần chạm nên video chỉ dừng hình ở từng bước, không có dấu chạm. Bật lên để dấu đặt đúng chỗ bạn bấm.';
+
+  @override
+  String get tapsOffTitle => 'Bật “Hiển thị lần chạm” để có dấu đúng chỗ bấm';
+
+  @override
+  String get tapsOffBody =>
+      'Chưa bật thì app không biết bạn bấm ở đâu: video chỉ dừng hình ở từng bước, không có dấu chạm và không phóng to.';
+
+  @override
+  String get tapsOffContinue => 'Quay không dấu';
 
   @override
   String get resultTapsHow => 'Xem cách bật';

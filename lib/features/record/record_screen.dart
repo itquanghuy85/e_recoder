@@ -65,6 +65,40 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final mk = ref.read(markerSettingsProvider);
     final watchesTouches =
         mk.mode == MarkMode.clean && mk.touchSource == TouchSource.auto;
+    // Without "show taps" the place of a touch can only be guessed from what changed on screen, and
+    // that is often wrong (a calculator: the number line changes, not the key). The automatic edit
+    // then puts no marks: say so before recording, with the way to turn it on.
+    if (watchesTouches && await _tapsOff()) {
+      if (!mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          key: const ValueKey('taps_off_dialog'),
+          title: Text(t.tapsOffTitle),
+          content: Text(t.tapsOffBody),
+          actions: [
+            TextButton(
+              key: const ValueKey('taps_off_continue'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(t.tapsOffContinue),
+            ),
+            FilledButton(
+              key: const ValueKey('taps_off_how'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(t.resultTapsHow),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (go == false) {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const SetupGuideScreen()),
+        );
+        return;
+      }
+      if (go != true) return;
+    }
     final needs = ReadyNeeds(
       mic: rec.mic || rec.system,
       overlay: rec.floatingBar || rec.countdown > 0 || watchesTouches,
@@ -86,6 +120,16 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
       StartResult.ok || StartResult.declined => null,
     };
     if (msg != null) _snack(msg);
+  }
+
+  /// True only when "show taps" is known to be off (unknown, e.g. not Android, is not a reason to ask).
+  Future<bool> _tapsOff() async {
+    try {
+      final s = await ref.read(nativeRecorderProvider).touchSetup();
+      return !s.showTaps;
+    } catch (_) {
+      return false;
+    }
   }
 
   void _snack(String msg, {SnackBarAction? action}) {

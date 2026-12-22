@@ -37,6 +37,7 @@ class RawTouch {
     this.dist = 0,
     this.app,
     this.changeMs,
+    this.exact = false,
   });
   final int tMs;
   final double? x;
@@ -49,6 +50,18 @@ class RawTouch {
   final int? changeMs;
 
   bool get hasPosition => x != null && y != null;
+
+  /// The place was seen exactly (the spot "show taps" draws), not guessed from what changed on screen.
+  final bool exact;
+
+  /// The same touch with its place forgotten (when only exact places may be shown).
+  RawTouch withoutPlace() => RawTouch(
+    tMs: tMs,
+    durMs: durMs,
+    dist: dist,
+    app: app,
+    changeMs: changeMs,
+  );
 
   factory RawTouch.fromMap(Map<dynamic, dynamic> m) {
     double? pos(Object? v) {
@@ -67,6 +80,7 @@ class RawTouch {
         final int c when c >= 0 => c,
         _ => null,
       },
+      exact: m['via'] == 'dot',
     );
   }
 }
