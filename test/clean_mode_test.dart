@@ -249,6 +249,39 @@ void main() {
       expect(c.read(markerSettingsProvider).touchSource, TouchSource.auto);
     });
 
+    // Found on a phone: every clean video ended on the app's own "Recording 00:16" screen, because the
+    // only way to stop was to come back to the app.
+    test('stop pressed in the app: the automatic edit ends where the app came back', () async {
+      final (_, fake, store) = await _make({'marker.mode': 1});
+      fake.touchPlaces[3000] = (x: 0.3, y: 0.6);
+      fake.controller.add(
+        RecSavedEvent(
+          'content://v/9',
+          'ESR_9.mp4',
+          20000,
+          1000,
+          width: 720,
+          height: 1600,
+          touches: [RawTouch(tMs: 3000), RawTouch(tMs: 16500)],
+          tailMs: 16000,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final p = (await store.load('content://v/9'))!;
+      expect(p.segments.last.endMs, lessThanOrEqualTo(16000));
+      expect(p.outDurationMs, lessThanOrEqualTo(16000 + 3000)); // plus the freeze of one step at most
+      // the touch on the way back is not a step
+      expect(fake.calls, contains('locateTouches:1'));
+    });
+
+    test('no tail known: the whole recording stays', () async {
+      final (_, fake, store) = await _make({'marker.mode': 1});
+      fake.controller.add(withTouches([]));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final p = (await store.load('content://v/9'))!;
+      expect(p.segments.single.endMs, 20000);
+    });
+
     test('touches alone make a finished edit: a mark only where the place was found', () async {
       final (_, fake, store) = await _make({'marker.mode': 1});
       fake.touchPlaces[3000] = (x: 0.3, y: 0.6);

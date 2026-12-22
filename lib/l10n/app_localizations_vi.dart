@@ -156,7 +156,11 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get recordingHintClean =>
-      'Mở ứng dụng bạn muốn quay. Chạm vùng ẩn ở góc, chạm chỗ sắp bấm (máy rung nhẹ), rồi bấm thật. Dừng bằng thông báo.';
+      'Mở ứng dụng bạn muốn quay. Chạm vùng ẩn ở góc, chạm chỗ sắp bấm (máy rung nhẹ), rồi bấm thật.\nĐể DỪNG: kéo thanh thông báo xuống, mở thông báo “Đang quay màn hình” rồi bấm Dừng (hoặc quay lại app này).';
+
+  @override
+  String get recordingHintCleanAuto =>
+      'Mở ứng dụng bạn muốn quay và thao tác bình thường; quay xong app tự tìm chỗ bạn bấm.\nĐể DỪNG: kéo thanh thông báo xuống, mở thông báo “Đang quay màn hình” rồi bấm Dừng (hoặc quay lại app này).';
 
   @override
   String savedSnack(String name) {

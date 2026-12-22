@@ -79,10 +79,7 @@ class RecorderService : Service(), ControlBar.Listener {
             // The app was killed while the consent dialog was up, so the settings are gone. A service started
             // with startForegroundService must still go foreground before it stops, or Android kills the app.
             try {
-                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL, getString(R.string.channel_recording), NotificationManager.IMPORTANCE_LOW),
-                )
+                ensureChannel()
                 startForeground(
                     NOTIF_ID,
                     Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_rec)
@@ -228,7 +225,15 @@ class RecorderService : Service(), ControlBar.Listener {
     private fun dropTrailingTouches() {
         val from = elapsedMs() - BACK_TO_APP_MS
         touches.removeAll { ((it["tMs"] as? Long) ?: 0L) > from }
+        backInAppAtMs = from.coerceAtLeast(0L)
     }
+
+    /**
+     * Video time our app came back to the front (minus the way back), while it is still in front; -1 when
+     * it is not. A Stop pressed in the app ends every video on the app's own "Recording 00:16" screen:
+     * the automatic edit cuts the video there (see "tailMs" in the saved event).
+     */
+    @Volatile private var backInAppAtMs = -1L
 
     private fun addMark(spec: MarkerSpec, tMs: Long) {
         Haptics.tick(this, 40)
@@ -318,6 +323,7 @@ class RecorderService : Service(), ControlBar.Listener {
         val cfg = config
         val savedMarks = ArrayList(marks)
         val savedTouches = ArrayList(touches)
+        val tailMs = if (appInFront) backInAppAtMs else -1L
         Thread({
             val ok = try { s.stop() } catch (_: Exception) { false }
             val file = tempFile
@@ -332,7 +338,7 @@ class RecorderService : Service(), ControlBar.Listener {
                     // for a second copy). Keep it (a rename, no extra space) and save it again later.
                     MediaRepo.keepUnsaved(this, file, durationMs)
                 } else if (cfg != null) {
-                    saved = saved + mapOf("width" to cfg.width, "height" to cfg.height, "marks" to savedMarks, "touches" to savedTouches)
+                    saved = saved + mapOf("width" to cfg.width, "height" to cfg.height, "marks" to savedMarks, "touches" to savedTouches, "tailMs" to tailMs)
                 }
             } else {
                 errorCode = "empty_recording"
@@ -387,13 +393,28 @@ class RecorderService : Service(), ControlBar.Listener {
     // ---- notification ---------------------------------------------------------------------
 
     private fun goForeground(config: RecConfig, title: String, elapsed: Long) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.channel_recording), NotificationManager.IMPORTANCE_LOW),
-        )
+        ensureChannel()
         var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         if (config.wantsAudio && Build.VERSION.SDK_INT >= 30) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         startForeground(NOTIF_ID, buildNotification(title, elapsed), type)
+    }
+
+    /**
+     * The recording channel. A clean recording has nothing on screen, so this notification is the only
+     * Stop button: at IMPORTANCE_LOW ColorOS / One UI file it under "silent notifications", collapsed,
+     * and testers could not find Stop. DEFAULT keeps it in the normal list; no sound or buzz. A channel's
+     * importance cannot change once created, hence the new id; the old channel is removed.
+     */
+    private fun ensureChannel() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.deleteNotificationChannel(OLD_CHANNEL)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.channel_recording), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            },
+        )
     }
 
     private fun updateNotification(elapsed: Long) {
@@ -466,7 +487,8 @@ class RecorderService : Service(), ControlBar.Listener {
         private const val ARM_TIMEOUT_MS = 8000L
         const val EXTRA_CODE = "code"
         const val EXTRA_DATA = "data"
-        private const val CHANNEL = "esr_recording"
+        private const val CHANNEL = "esr_recording_v2"
+        private const val OLD_CHANNEL = "esr_recording"
         private const val NOTIF_ID = 4201
         private const val LOW_STORAGE_BYTES = 60L * 1024 * 1024
         private const val BACK_TO_APP_MS = 1500L
@@ -479,7 +501,7 @@ class RecorderService : Service(), ControlBar.Listener {
         fun appFront(front: Boolean) {
             if (front != appInFront) DiagLog.log("touch", "appInFront=$front running=${running != null}")
             appInFront = front
-            if (front) running?.dropTrailingTouches()
+            if (front) running?.dropTrailingTouches() else running?.backInAppAtMs = -1L
         }
     }
 }

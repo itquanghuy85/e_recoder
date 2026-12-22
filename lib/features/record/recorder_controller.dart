@@ -163,17 +163,26 @@ class RecorderController extends Notifier<RecorderState> {
       final autoClean =
           mk.mode == MarkMode.clean && mk.touchSource == TouchSource.auto;
       // The press on the app's own stop button is heard too: it is not a step of what was recorded.
+      // Stop pressed in our app: what comes after the way back is the app's own "Recording" screen,
+      // not something to show. Cut it (a tail of under a second is left alone).
+      final tail = e.tailMs;
+      final cutAt = tail != null && tail < e.durationMs - 1000 && tail >= 1000
+          ? tail
+          : null;
       final heard = [
         for (final t in e.touches)
-          if (t.tMs <= e.durationMs - stopTapWindowMs) t.tMs,
+          if (t.tMs <= e.durationMs - stopTapWindowMs &&
+              (cutAt == null || t.tMs < cutAt))
+            t.tMs,
       ];
-      final base = EditProject.fresh(
+      var base = EditProject.fresh(
         sourceUri: e.uri,
         name: e.name,
         durationMs: e.durationMs,
         frameW: e.width,
         frameH: e.height,
       );
+      if (cutAt != null) base = base.trimSegment(0, endMs: cutAt);
       var draft = AutoDirector.direct(
         AutoDirector.draft(base, e.marks),
         DirectorOptions(

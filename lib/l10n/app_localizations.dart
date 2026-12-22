@@ -370,8 +370,14 @@ abstract class AppL10n {
   /// No description provided for @recordingHintClean.
   ///
   /// In vi, this message translates to:
-  /// **'Mở ứng dụng bạn muốn quay. Chạm vùng ẩn ở góc, chạm chỗ sắp bấm (máy rung nhẹ), rồi bấm thật. Dừng bằng thông báo.'**
+  /// **'Mở ứng dụng bạn muốn quay. Chạm vùng ẩn ở góc, chạm chỗ sắp bấm (máy rung nhẹ), rồi bấm thật.\nĐể DỪNG: kéo thanh thông báo xuống, mở thông báo “Đang quay màn hình” rồi bấm Dừng (hoặc quay lại app này).'**
   String get recordingHintClean;
+
+  /// No description provided for @recordingHintCleanAuto.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở ứng dụng bạn muốn quay và thao tác bình thường; quay xong app tự tìm chỗ bạn bấm.\nĐể DỪNG: kéo thanh thông báo xuống, mở thông báo “Đang quay màn hình” rồi bấm Dừng (hoặc quay lại app này).'**
+  String get recordingHintCleanAuto;
 
   /// No description provided for @savedSnack.
   ///

@@ -363,7 +363,8 @@ class _LiveView extends ConsumerWidget {
     final tt = Theme.of(context).textTheme;
     final c = Theme.of(context).colorScheme;
     final bar = ref.watch(recSettingsProvider).floatingBar;
-    final clean = ref.watch(markerSettingsProvider).mode == MarkMode.clean;
+    final mk = ref.watch(markerSettingsProvider);
+    final clean = mk.mode == MarkMode.clean;
     final ctl = ref.read(recorderProvider.notifier);
     final paused = state.phase == RecPhase.paused;
 
@@ -404,7 +405,12 @@ class _LiveView extends ConsumerWidget {
             Text(
               !bar
                   ? t.recordingHintNoBar
-                  : (clean ? t.recordingHintClean : t.recordingHint),
+                  : (clean
+                        // Clean recording shows nothing on screen: say plainly where Stop is.
+                        ? (mk.touchSource == TouchSource.auto
+                              ? t.recordingHintCleanAuto
+                              : t.recordingHintClean)
+                        : t.recordingHint),
               style: tt.bodyMedium?.copyWith(color: c.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),

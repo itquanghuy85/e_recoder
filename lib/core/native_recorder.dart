@@ -81,6 +81,7 @@ class RecSavedEvent extends RecEvent {
     this.indexed = true,
     this.marks = const [],
     this.touches = const [],
+    this.tailMs,
   });
   final String uri;
   final String name;
@@ -96,6 +97,10 @@ class RecSavedEvent extends RecEvent {
 
   /// Touches heard during a clean recording (time only; the place is found afterwards).
   final List<RawTouch> touches;
+
+  /// Video time from which the recording only shows the way back to stop it (our app came to the
+  /// front and Stop was pressed there). Null when unknown.
+  final int? tailMs;
 }
 
 class RecErrorEvent extends RecEvent {
@@ -305,6 +310,10 @@ class NativeRecorder {
       for (final raw in (m['touches'] as List<dynamic>? ?? const []))
         RawTouch.fromMap(raw as Map),
     ],
+    tailMs: switch ((m['tailMs'] as num?)?.toInt()) {
+      final t? when t > 0 => t,
+      _ => null,
+    },
   );
 
   /// The last recording saved while Flutter was not listening, taken exactly once. Null when there is
