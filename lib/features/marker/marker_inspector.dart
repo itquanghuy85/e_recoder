@@ -94,9 +94,18 @@ class MarkerInspector extends StatelessWidget {
     super.key,
     required this.spec,
     required this.onChanged,
+    this.onSlideStart,
+    this.onSliding,
+    this.onSlideEnd,
   });
   final MarkerSpec spec;
   final ValueChanged<MarkerSpec> onChanged;
+
+  /// A slider drag is many changes: when [onSliding] is given, the frames of a drag go there (between
+  /// [onSlideStart] and [onSlideEnd]) instead of [onChanged], so the editor can make it one undo step.
+  final VoidCallback? onSlideStart;
+  final ValueChanged<MarkerSpec>? onSliding;
+  final VoidCallback? onSlideEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +128,9 @@ class MarkerInspector extends StatelessWidget {
               value: value.clamp(min, max),
               min: min,
               max: max,
+              onChangeStart: onSlideStart == null ? null : (_) => onSlideStart!(),
               onChanged: on,
+              onChangeEnd: onSlideEnd == null ? null : (_) => onSlideEnd!(),
             ),
           ),
           SizedBox(
@@ -167,7 +178,7 @@ class MarkerInspector extends StatelessWidget {
           spec.scale,
           0.4,
           3,
-          (v) => onChanged(spec.copyWith(scale: v)),
+          (v) => (onSliding ?? onChanged)(spec.copyWith(scale: v)),
           fmt: (v) => '${(v * 100).round()}%',
         ),
         slider(
@@ -175,7 +186,7 @@ class MarkerInspector extends StatelessWidget {
           spec.rotation,
           -180,
           180,
-          (v) => onChanged(spec.copyWith(rotation: v)),
+          (v) => (onSliding ?? onChanged)(spec.copyWith(rotation: v)),
           fmt: (v) => '${v.round()}°',
         ),
         slider(
@@ -183,7 +194,7 @@ class MarkerInspector extends StatelessWidget {
           spec.opacity,
           0.3,
           1,
-          (v) => onChanged(spec.copyWith(opacity: v)),
+          (v) => (onSliding ?? onChanged)(spec.copyWith(opacity: v)),
           fmt: (v) => '${(v * 100).round()}%',
         ),
       ],

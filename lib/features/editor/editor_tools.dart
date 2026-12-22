@@ -1060,6 +1060,9 @@ class _MarkerPanel extends StatelessWidget {
         MarkerInspector(
           spec: sel.spec,
           onChanged: (s) => c.updateMarker(sel.copyWith(spec: s)),
+          onSlideStart: c.beginGesture,
+          onSliding: (s) => c.updateMarker(sel.copyWith(spec: s), record: false),
+          onSlideEnd: c.flush,
         ),
         editorSlider(
           context: context,
