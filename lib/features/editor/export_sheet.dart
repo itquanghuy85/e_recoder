@@ -498,8 +498,12 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
                     style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: Space.lg),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // A narrow phone with a large font puts the buttons on more lines instead of overflowing.
+                  OverflowBar(
+                    alignment: MainAxisAlignment.end,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    spacing: Space.sm,
+                    overflowSpacing: Space.sm,
                     children: [
                       TextButton(
                         onPressed: () {
@@ -508,7 +512,6 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
                         },
                         child: Text(t.close),
                       ),
-                      const SizedBox(width: Space.sm),
                       OutlinedButton.icon(
                         onPressed: () => ref
                             .read(nativeRecorderProvider)
@@ -516,7 +519,6 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
                         icon: const Icon(Icons.share_outlined),
                         label: Text(t.menuShare),
                       ),
-                      const SizedBox(width: Space.sm),
                       if (!s.result!.isGif)
                         Semantics(
                           identifier: 'export_view',

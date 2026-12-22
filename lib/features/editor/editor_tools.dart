@@ -261,9 +261,14 @@ class EditorTools extends StatelessWidget {
     return panel;
   }
 
+  // 48 dp: the smallest touch target. The labels grow with the system font only up to 1.3x, so a
+  // very large font cannot push them out of the row.
   Widget _toolRow(BuildContext context, List<Widget> tabs) => SizedBox(
-    height: 44,
-    child: Row(children: [for (final w in tabs) Expanded(child: w)]),
+    height: 48,
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Row(children: [for (final w in tabs) Expanded(child: w)]),
+    ),
   );
 
   Widget _tabBody(
@@ -1061,7 +1066,8 @@ class _MarkerPanel extends StatelessWidget {
           spec: sel.spec,
           onChanged: (s) => c.updateMarker(sel.copyWith(spec: s)),
           onSlideStart: c.beginGesture,
-          onSliding: (s) => c.updateMarker(sel.copyWith(spec: s), record: false),
+          onSliding: (s) =>
+              c.updateMarker(sel.copyWith(spec: s), record: false),
           onSlideEnd: c.flush,
         ),
         editorSlider(

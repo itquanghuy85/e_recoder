@@ -193,8 +193,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         diag('openSaved try=$i failed: $e');
       }
     }
-    diag(
-      'openSaved uri=$uri found=${entry != null} mounted=$mounted');
+    diag('openSaved uri=$uri found=${entry != null} mounted=$mounted');
     if (!mounted) return;
     if (entry != null) {
       Navigator.of(context).push(
@@ -220,8 +219,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   }
 
   void _handleNotice(RecNotice n) {
-    diag(
-      'notice ${n.runtimeType}');
+    diag('notice ${n.runtimeType}');
     final t = AppL10n.of(context);
     switch (n) {
       case SavedNotice():
@@ -446,80 +444,96 @@ class _LiveView extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.all(Space.xl),
-      child: Column(
-        children: [
-          const Spacer(),
-          if (state.phase == RecPhase.saving)
-            const CircularProgressIndicator()
-          else
-            Semantics(
-              liveRegion: false,
-              label: '$status ${formatClock(state.elapsedMs)}',
-              child: ExcludeSemantics(
-                child: Text(
-                  formatClock(state.elapsedMs),
-                  style: timecodeStyle(context, size: 72),
-                ),
+      // A Z Flip cover screen, a phone on its side or a very large font has less height than this
+      // column: it scrolls then, instead of overflowing; with room to spare the Spacers centre it.
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                children: [
+                  const Spacer(),
+                  if (state.phase == RecPhase.saving)
+                    const CircularProgressIndicator()
+                  else
+                    Semantics(
+                      liveRegion: false,
+                      label: '$status ${formatClock(state.elapsedMs)}',
+                      child: ExcludeSemantics(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            formatClock(state.elapsedMs),
+                            style: timecodeStyle(context, size: 72),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: Space.md),
+                  Text(
+                    status,
+                    style: tt.titleMedium?.copyWith(
+                      color: paused ? c.secondary : c.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: Space.lg),
+                  if (state.phase == RecPhase.recording || paused)
+                    Text(
+                      !bar
+                          ? t.recordingHintNoBar
+                          : (clean
+                                // Clean recording shows nothing on screen: say plainly where Stop is.
+                                ? (mk.touchSource == TouchSource.auto
+                                      ? t.recordingHintCleanAuto
+                                      : t.recordingHintClean)
+                                : t.recordingHint),
+                      style: tt.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                      textAlign: TextAlign.center,
+                    ),
+                  const Spacer(),
+                  if (state.phase == RecPhase.recording || paused)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // Flexible: on a narrow phone the two buttons share the row instead of overflowing it.
+                        Flexible(
+                          child: FilledButton.tonalIcon(
+                            key: const ValueKey('live_pause'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(120, 56),
+                            ),
+                            onPressed: paused ? ctl.resume : ctl.pause,
+                            icon: Icon(paused ? Icons.play_arrow : Icons.pause),
+                            label: Text(
+                              paused ? t.recordResume : t.recordPause,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: Space.md),
+                        Flexible(
+                          child: FilledButton.icon(
+                            key: const ValueKey('live_stop'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.primary,
+                              foregroundColor: c.onPrimary,
+                              minimumSize: const Size(120, 56),
+                            ),
+                            onPressed: ctl.stop,
+                            icon: const Icon(Icons.stop),
+                            label: Text(t.recordStop),
+                          ),
+                        ),
+                      ],
+                    )
+                  else if (state.phase == RecPhase.countdown)
+                    OutlinedButton(onPressed: ctl.stop, child: Text(t.cancel)),
+                  const SizedBox(height: Space.lg),
+                ],
               ),
             ),
-          const SizedBox(height: Space.md),
-          Text(
-            status,
-            style: tt.titleMedium?.copyWith(
-              color: paused ? c.secondary : c.onSurfaceVariant,
-            ),
           ),
-          const SizedBox(height: Space.lg),
-          if (state.phase == RecPhase.recording || paused)
-            Text(
-              !bar
-                  ? t.recordingHintNoBar
-                  : (clean
-                        // Clean recording shows nothing on screen: say plainly where Stop is.
-                        ? (mk.touchSource == TouchSource.auto
-                              ? t.recordingHintCleanAuto
-                              : t.recordingHintClean)
-                        : t.recordingHint),
-              style: tt.bodyMedium?.copyWith(color: c.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-          const Spacer(),
-          if (state.phase == RecPhase.recording || paused)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Flexible: on a narrow phone the two buttons share the row instead of overflowing it.
-                Flexible(
-                  child: FilledButton.tonalIcon(
-                    key: const ValueKey('live_pause'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(120, 56),
-                    ),
-                    onPressed: paused ? ctl.resume : ctl.pause,
-                    icon: Icon(paused ? Icons.play_arrow : Icons.pause),
-                    label: Text(paused ? t.recordResume : t.recordPause),
-                  ),
-                ),
-                const SizedBox(width: Space.md),
-                Flexible(
-                  child: FilledButton.icon(
-                    key: const ValueKey('live_stop'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.primary,
-                      foregroundColor: c.onPrimary,
-                      minimumSize: const Size(120, 56),
-                    ),
-                    onPressed: ctl.stop,
-                    icon: const Icon(Icons.stop),
-                    label: Text(t.recordStop),
-                  ),
-                ),
-              ],
-            )
-          else if (state.phase == RecPhase.countdown)
-            OutlinedButton(onPressed: ctl.stop, child: Text(t.cancel)),
-          const SizedBox(height: Space.lg),
-        ],
+        ),
       ),
     );
   }
