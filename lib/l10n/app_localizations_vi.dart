@@ -2163,6 +2163,9 @@ class AppL10nVi extends AppL10n {
   String get touchNoticeOk => 'Đã hiểu';
 
   @override
+  String get retry => 'Thử lại';
+
+  @override
   String get resultTapsHow => 'Xem cách bật';
 
   @override

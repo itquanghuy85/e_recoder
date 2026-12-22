@@ -310,7 +310,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       },
                     ),
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => Center(child: Text(t.genericError)),
+              // Scrollable, so pull-to-refresh works here too, and a plain button to try again.
+              error: (_, _) => ListView(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.xl,
+                      120,
+                      Space.xl,
+                      Space.xl,
+                    ),
+                    child: Column(
+                      children: [
+                        Text(t.genericError, textAlign: TextAlign.center),
+                        const SizedBox(height: Space.md),
+                        FilledButton.tonal(
+                          key: const ValueKey('library_retry'),
+                          onPressed: () => ref.invalidate(mediaListProvider),
+                          child: Text(t.retry),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

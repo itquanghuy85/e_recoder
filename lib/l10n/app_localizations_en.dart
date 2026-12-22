@@ -2167,6 +2167,9 @@ class AppL10nEn extends AppL10n {
   String get touchNoticeOk => 'Got it';
 
   @override
+  String get retry => 'Try again';
+
+  @override
   String get resultTapsHow => 'How to turn it on';
 
   @override

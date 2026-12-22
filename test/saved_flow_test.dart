@@ -1,6 +1,7 @@
 import 'package:e_screen_recorder/core/native_recorder.dart';
 import 'package:e_screen_recorder/features/editor/project_store.dart';
 import 'package:e_screen_recorder/features/editor/touch_log.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/fake_recorder.dart';
@@ -84,5 +85,21 @@ void main() {
     }
     expect(find.textContaining('Thư viện đang cập nhật'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the library cannot be read: a button tries again', (tester) async {
+    final (:app, :fake) = await buildTestApp(projects: MemoryProjectStore());
+    fake.listFails = true;
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thư viện').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('library_retry')), findsOneWidget);
+    fake.listFails = false;
+    fake.media.add(entry());
+    await tester.tap(find.byKey(const ValueKey('library_retry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('library_retry')), findsNothing);
+    expect(find.textContaining('ESR_77'), findsWidgets);
   });
 }

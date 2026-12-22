@@ -4075,6 +4075,12 @@ abstract class AppL10n {
   /// **'Đã hiểu'**
   String get touchNoticeOk;
 
+  /// No description provided for @retry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử lại'**
+  String get retry;
+
   /// No description provided for @resultTapsHow.
   ///
   /// In vi, this message translates to:

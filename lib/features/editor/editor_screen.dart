@@ -11,6 +11,7 @@ import 'package:video_player/video_player.dart';
 import '../../core/formatters.dart';
 import '../../core/video_source.dart';
 import '../../core/native_recorder.dart';
+import '../library/media_repository.dart' show mediaListProvider;
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
 import '../../core/diag.dart';
@@ -199,10 +200,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   // ---- glue between player and controller -----------------------------------------------------
 
+  ExportPhase? _lastExportPhase;
+
   void _onController() {
     final c = _c;
     final v = _v;
     if (c == null || v == null) return;
+    // A finished export is a new video: the Library must show it without a manual refresh.
+    final ep = c.exportState.phase;
+    if (ep != _lastExportPhase) {
+      _lastExportPhase = ep;
+      if (ep == ExportPhase.done) ref.invalidate(mediaListProvider);
+    }
     // A selection made on the timeline/preview switches to the matching tool.
     final id = c.selectedId;
     if (id != null) {
