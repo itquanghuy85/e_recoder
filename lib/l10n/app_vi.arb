@@ -933,6 +933,7 @@
   "batchColor": "Màu",
   "batchThickness": "Độ dày",
   "readyNoMic": "Quay không thu tiếng",
+  "readyNoOverlay": "Quay không cần quyền này (không đếm ngược, không thanh nổi, không dấu tự động; dừng bằng thông báo)",
   "toolExport": "Xuất",
   "editorModeBasic": "Cơ bản",
   "editorModeAdvanced": "Nâng cao",

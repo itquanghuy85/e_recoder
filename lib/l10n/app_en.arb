@@ -790,6 +790,7 @@
   "batchColor": "Colour",
   "batchThickness": "Thickness",
   "readyNoMic": "Record without sound",
+  "readyNoOverlay": "Record without it (no countdown, no floating bar, no automatic marks; stop from the notification)",
   "toolExport": "Export",
   "editorModeBasic": "Basic",
   "editorModeAdvanced": "Advanced",

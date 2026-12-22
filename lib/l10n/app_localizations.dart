@@ -4243,6 +4243,12 @@ abstract class AppL10n {
   /// **'Quay không thu tiếng'**
   String get readyNoMic;
 
+  /// No description provided for @readyNoOverlay.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quay không cần quyền này (không đếm ngược, không thanh nổi, không dấu tự động; dừng bằng thông báo)'**
+  String get readyNoOverlay;
+
   /// No description provided for @toolExport.
   ///
   /// In vi, this message translates to:

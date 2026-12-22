@@ -2255,6 +2255,10 @@ class AppL10nVi extends AppL10n {
   String get readyNoMic => 'Quay không thu tiếng';
 
   @override
+  String get readyNoOverlay =>
+      'Quay không cần quyền này (không đếm ngược, không thanh nổi, không dấu tự động; dừng bằng thông báo)';
+
+  @override
   String get toolExport => 'Xuất';
 
   @override

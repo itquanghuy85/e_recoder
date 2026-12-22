@@ -5,6 +5,7 @@ import '../../core/permissions_gateway.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_tokens.dart';
 import '../record/recorder_controller.dart' show nativeRecorderProvider;
+import '../marker/marker_settings.dart';
 import '../record/rec_settings.dart';
 
 /// What the recorder needs, as the screen asks for it: [mic] when sound is recorded, [overlay] for the
@@ -94,6 +95,26 @@ class _ReadyCheckScreenState extends ConsumerState<ReadyCheckScreen>
     if (mounted) Navigator.of(context).pop(true);
   }
 
+  /// Someone who will not let the app show over other apps is not stuck either: everything that needs
+  /// it is turned off (countdown, floating bar, listening to touches) and the recording goes ahead.
+  bool _overlaySkipped = false;
+
+  Future<void> _recordWithoutOverlay() async {
+    final rec = ref.read(recSettingsProvider);
+    await ref
+        .read(recSettingsProvider.notifier)
+        .update(rec.copyWith(floatingBar: false, countdown: 0));
+    final mk = ref.read(markerSettingsProvider);
+    if (mk.mode == MarkMode.clean && mk.touchSource == TouchSource.auto) {
+      await ref
+          .read(markerSettingsProvider.notifier)
+          .update(mk.copyWith(touchSource: TouchSource.off));
+    }
+    if (!mounted) return;
+    setState(() => _overlaySkipped = true);
+    if (!widget.needs.mic || _mic) Navigator.of(context).pop(true);
+  }
+
   Future<void> _enableNotif() async {
     await ref.read(permissionsGatewayProvider).requestNotifications();
     await _refresh();
@@ -108,7 +129,8 @@ class _ReadyCheckScreenState extends ConsumerState<ReadyCheckScreen>
     final tt = Theme.of(context).textTheme;
     final c = Theme.of(context).colorScheme;
     final n = widget.needs;
-    final ready = (!n.mic || _mic) && (!n.overlay || _overlay);
+    final ready =
+        (!n.mic || _mic) && (!n.overlay || _overlay || _overlaySkipped);
     final rows = <_Row>[
       if (n.mic)
         _Row(
@@ -229,6 +251,21 @@ class _ReadyCheckScreenState extends ConsumerState<ReadyCheckScreen>
                   ),
                 ),
               ),
+              if (n.overlay && !_overlay && !_overlaySkipped)
+                SizedBox(
+                  width: double.infinity,
+                  child: Semantics(
+                    identifier: 'ready_no_overlay',
+                    child: TextButton(
+                      key: const ValueKey('ready_no_overlay'),
+                      onPressed: _recordWithoutOverlay,
+                      child: Text(
+                        t.readyNoOverlay,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
               // Someone who does not want to give the microphone is not stuck: record without sound.
               if (n.mic && !_mic)
                 SizedBox(

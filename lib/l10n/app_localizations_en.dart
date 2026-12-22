@@ -2259,6 +2259,10 @@ class AppL10nEn extends AppL10n {
   String get readyNoMic => 'Record without sound';
 
   @override
+  String get readyNoOverlay =>
+      'Record without it (no countdown, no floating bar, no automatic marks; stop from the notification)';
+
+  @override
   String get toolExport => 'Export';
 
   @override
