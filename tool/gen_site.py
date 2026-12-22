@@ -92,6 +92,7 @@ T = {
 <tr><td>Âm thanh micro hoặc âm thanh trong máy (chỉ khi bạn bật)</td><td>Ghi tiếng vào video</td><td>Nằm trong tệp video</td></tr>
 <tr><td>Lời nói trong video, khi bạn bấm <em>Tạo phụ đề tự động</em></td><td>Biến lời nói thành chữ để làm phụ đề</td><td>Nhận dạng ngay trên điện thoại bằng bộ nhận dạng giọng nói của Android (chế độ chỉ chạy trên máy); âm thanh không được gửi đi. Chỉ chữ kết quả được lưu vào dự án chỉnh sửa.</td></tr>
 <tr><td>Giọng lồng tiếng, khi bạn chọn hiệu ứng giọng hoặc giảm ồn</td><td>Đổi giọng, giảm tiếng ồn nền</td><td>Xử lý trên máy; bản đã xử lý lưu trong thư mục riêng của ứng dụng, bản gốc được giữ để khôi phục.</td></tr>
+<tr><td>Thời điểm bạn chạm màn hình, chỉ khi quay sạch với dấu tự động (không ghi vị trí chạm, nội dung màn hình hay chữ bạn gõ; không ghi khi đang ở màn hình khoá)</td><td>Tự dừng hình và đặt dấu ở từng bước khi dựng video</td><td>Chỉ trong bộ nhớ của ứng dụng tới khi dựng xong, rồi nằm trong dự án chỉnh sửa; không gửi đi đâu</td></tr>
 <tr><td>Dự án chỉnh sửa: vị trí cắt, dấu, chữ, khối che</td><td>Cho bạn sửa tiếp lần sau</td><td>Cơ sở dữ liệu cục bộ của ứng dụng</td></tr>
 <tr><td>Cài đặt: độ phân giải, giao diện, kiểu dấu</td><td>Nhớ lựa chọn của bạn</td><td>Bộ nhớ cục bộ của ứng dụng</td></tr>
 <tr><td>Ảnh GIF bạn xuất</td><td>Chia sẻ ảnh động</td><td>Thư mục <code>Pictures/E Screen Recorder</code></td></tr>
@@ -111,7 +112,7 @@ T = {
 <tr><td>Quay màn hình (hộp thoại hệ thống, hỏi mỗi lần)</td><td>Ghi lại nội dung hiển thị. Android luôn hỏi bạn trước.</td></tr>
 <tr><td><code>FOREGROUND_SERVICE</code> (loại <em>mediaProjection</em>, <em>microphone</em>)</td><td>Giữ việc quay chạy ổn định khi bạn chuyển sang ứng dụng khác. Có thông báo đang quay.</td></tr>
 <tr><td><code>RECORD_AUDIO</code> (micro)</td><td>Chỉ khi bạn chọn quay có tiếng micro.</td></tr>
-<tr><td><code>SYSTEM_ALERT_WINDOW</code> (hiện trên ứng dụng khác)</td><td>Hiện chấm đánh dấu, đếm ngược 3·2·1 và dấu báo trước lên màn hình đang quay.</td></tr>
+<tr><td><code>SYSTEM_ALERT_WINDOW</code> (hiện trên ứng dụng khác)</td><td>Hiện chấm đánh dấu, đếm ngược 3·2·1 và dấu báo trước lên màn hình đang quay. Khi quay sạch với dấu tự động: một cửa sổ vô hình 1×1 điểm ảnh được Android báo <strong>lúc</strong> bạn chạm màn hình (chỉ thời điểm), để video tự dừng hình ở từng bước.</td></tr>
 <tr><td><code>POST_NOTIFICATIONS</code></td><td>Hiện nút Tạm dừng / Dừng khi đang quay.</td></tr>
 <tr><td><code>VIBRATE</code></td><td>Rung nhẹ xác nhận đã đánh dấu ở chế độ quay sạch.</td></tr>
 </tbody></table>
@@ -227,6 +228,7 @@ T = {
 <tr><td>Microphone or device audio (only if you turn it on)</td><td>Adding sound to the video</td><td>Inside the video file</td></tr>
 <tr><td>Speech in a video, when you tap <em>Create captions automatically</em></td><td>Turning speech into text for captions</td><td>Recognised on the phone by Android's own speech recogniser (on-device only mode); the audio is not sent anywhere. Only the resulting text is saved in the edit project.</td></tr>
 <tr><td>A voice-over, when you choose a voice effect or noise reduction</td><td>Changing the voice, reducing background noise</td><td>Processed on the phone; the processed copy is kept in the app's private folder and the original is kept so you can go back.</td></tr>
+<tr><td>When you touch the screen, only while recording in clean mode with automatic marks (not where you touch, not what is on screen, not what you type; nothing while the lock screen is showing)</td><td>Pausing the video and placing a mark at each step when the edit is built</td><td>Only in the app's memory until the edit is built, then in the edit project; never sent anywhere</td></tr>
 <tr><td>Edit projects: cuts, markers, text, covers</td><td>Letting you continue editing later</td><td>The app's local database</td></tr>
 <tr><td>Settings: resolution, theme, marker style</td><td>Remembering your choices</td><td>The app's local storage</td></tr>
 <tr><td>GIFs you export</td><td>Sharing animated images</td><td><code>Pictures/E Screen Recorder</code></td></tr>
@@ -246,7 +248,7 @@ T = {
 <tr><td>Screen capture (system dialog, asked every time)</td><td>To record what is on screen. Android always asks you first.</td></tr>
 <tr><td><code>FOREGROUND_SERVICE</code> (types <em>mediaProjection</em>, <em>microphone</em>)</td><td>Keeps recording reliable while you use other apps. A recording notification is shown.</td></tr>
 <tr><td><code>RECORD_AUDIO</code> (microphone)</td><td>Only if you choose to record with microphone sound.</td></tr>
-<tr><td><code>SYSTEM_ALERT_WINDOW</code> (display over other apps)</td><td>To show the marker dot, the 3·2·1 countdown and point-ahead markers on the screen being recorded.</td></tr>
+<tr><td><code>SYSTEM_ALERT_WINDOW</code> (display over other apps)</td><td>To show the marker dot, the 3·2·1 countdown and point-ahead markers on the screen being recorded. In clean mode with automatic marks: an invisible 1×1 pixel window that Android tells <strong>when</strong> you touch the screen (the time only), so the video can pause at each step.</td></tr>
 <tr><td><code>POST_NOTIFICATIONS</code></td><td>To show Pause / Stop buttons while recording.</td></tr>
 <tr><td><code>VIBRATE</code></td><td>A light buzz confirming a marker in clean-recording mode.</td></tr>
 </tbody></table>

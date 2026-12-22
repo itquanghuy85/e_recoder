@@ -2153,6 +2153,16 @@ class AppL10nVi extends AppL10n {
   String get tapsOffContinue => 'Quay không dấu';
 
   @override
+  String get touchNoticeTitle => 'Quay sạch ghi lại lúc bạn chạm';
+
+  @override
+  String get touchNoticeBody =>
+      'Để tự dừng hình và đặt dấu ở từng bước, khi quay sạch app ghi lại thời điểm bạn chạm màn hình. App không ghi chỗ chạm, nội dung màn hình hay chữ bạn gõ, không ghi khi đang ở màn hình khoá, và không gửi gì ra khỏi máy. Muốn tắt: ở màn Quay, mục “Dấu bấm”, chọn “Không dấu” hoặc “Bấm tay khi quay”.';
+
+  @override
+  String get touchNoticeOk => 'Đã hiểu';
+
+  @override
   String get resultTapsHow => 'Xem cách bật';
 
   @override

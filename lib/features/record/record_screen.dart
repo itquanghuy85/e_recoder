@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/settings_store.dart';
 import '../../app/shell_provider.dart';
 import '../../core/formatters.dart';
 import '../../core/diag.dart';
@@ -30,6 +31,8 @@ class RecordScreen extends ConsumerStatefulWidget {
 }
 
 class _RecordScreenState extends ConsumerState<RecordScreen> {
+  static const _touchNoticeKey = 'privacy.touchNoticeSeen';
+
   Future<void> _start() async {
     final t = AppL10n.of(context);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -68,6 +71,28 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     // Without "show taps" the place of a touch can only be guessed from what changed on screen, and
     // that is often wrong (a calculator: the number line changes, not the key). The automatic edit
     // then puts no marks: say so before recording, with the way to turn it on.
+    // Said once, before the first recording that listens to touches (Play's prominent disclosure).
+    final store = ref.read(settingsStoreProvider);
+    if (watchesTouches && !store.getBool(_touchNoticeKey, false)) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          key: const ValueKey('touch_notice_dialog'),
+          title: Text(t.touchNoticeTitle),
+          content: Text(t.touchNoticeBody),
+          actions: [
+            FilledButton(
+              key: const ValueKey('touch_notice_ok'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(t.touchNoticeOk),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      await store.setBool(_touchNoticeKey, true);
+      if (!mounted) return;
+    }
     if (watchesTouches && await _tapsOff()) {
       if (!mounted) return;
       final go = await showDialog<bool>(

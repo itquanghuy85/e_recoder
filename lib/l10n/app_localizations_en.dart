@@ -2157,6 +2157,16 @@ class AppL10nEn extends AppL10n {
   String get tapsOffContinue => 'Record without marks';
 
   @override
+  String get touchNoticeTitle => 'Clean recording notes when you touch';
+
+  @override
+  String get touchNoticeBody =>
+      'To pause the video and place a mark at each step, clean recording notes the moments you touch the screen. It does not note where you touch, what is on screen or what you type, nothing while the lock screen is showing, and nothing leaves the phone. To turn it off: on the Record screen, under “Tap marks”, choose “No marks” or “By hand while recording”.';
+
+  @override
+  String get touchNoticeOk => 'Got it';
+
+  @override
   String get resultTapsHow => 'How to turn it on';
 
   @override

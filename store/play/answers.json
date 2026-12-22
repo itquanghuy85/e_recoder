@@ -88,7 +88,7 @@
     },
     "systemAlertWindow": {
       "permission": "android.permission.SYSTEM_ALERT_WINDOW",
-      "justification": "Core feature: shows the 3-2-1 countdown, a small marker dot and point-ahead markers on top of the app being recorded so viewers see where the user is about to tap. It is optional: if denied, the app records and is controlled from the notification.",
+      "justification": "Core feature: shows the 3-2-1 countdown, a small marker dot and point-ahead markers on top of the app being recorded so viewers see where the user is about to tap. In clean recording with automatic marks it also adds an invisible 1x1 px window with FLAG_WATCH_OUTSIDE_TOUCH so Android tells the app WHEN the user touches the screen (time only: no position, no screen content, no typed text, nothing while the keyguard is locked); the times stay on the device and are used to pause the video at each step. This is disclosed in the app before the first clean recording and in the privacy policy. It is optional: if denied, the app records and is controlled from the notification.",
       "note": "Not a restricted permission in Play Console, but be ready to explain it in review notes."
     },
     "recordAudio": { "justification": "Microphone narration, only when the user selects it." },

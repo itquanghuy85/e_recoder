@@ -9,6 +9,12 @@ tags:
     maxRetries: 3
     commands:
       - tapOn: "Bắt đầu quay"
+      # Clean automatic mode: a one-time notice that touch times are noted.
+      - runFlow:
+          when:
+            visible: "Đã hiểu"
+          commands:
+            - tapOn: "Đã hiểu"
       # Clean automatic mode with "show taps" off asks first (record without marks / how to turn it on).
       - runFlow:
           when:

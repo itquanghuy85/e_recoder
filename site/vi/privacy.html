@@ -32,6 +32,7 @@
 <tr><td>Âm thanh micro hoặc âm thanh trong máy (chỉ khi bạn bật)</td><td>Ghi tiếng vào video</td><td>Nằm trong tệp video</td></tr>
 <tr><td>Lời nói trong video, khi bạn bấm <em>Tạo phụ đề tự động</em></td><td>Biến lời nói thành chữ để làm phụ đề</td><td>Nhận dạng ngay trên điện thoại bằng bộ nhận dạng giọng nói của Android (chế độ chỉ chạy trên máy); âm thanh không được gửi đi. Chỉ chữ kết quả được lưu vào dự án chỉnh sửa.</td></tr>
 <tr><td>Giọng lồng tiếng, khi bạn chọn hiệu ứng giọng hoặc giảm ồn</td><td>Đổi giọng, giảm tiếng ồn nền</td><td>Xử lý trên máy; bản đã xử lý lưu trong thư mục riêng của ứng dụng, bản gốc được giữ để khôi phục.</td></tr>
+<tr><td>Thời điểm bạn chạm màn hình, chỉ khi quay sạch với dấu tự động (không ghi vị trí chạm, nội dung màn hình hay chữ bạn gõ; không ghi khi đang ở màn hình khoá)</td><td>Tự dừng hình và đặt dấu ở từng bước khi dựng video</td><td>Chỉ trong bộ nhớ của ứng dụng tới khi dựng xong, rồi nằm trong dự án chỉnh sửa; không gửi đi đâu</td></tr>
 <tr><td>Dự án chỉnh sửa: vị trí cắt, dấu, chữ, khối che</td><td>Cho bạn sửa tiếp lần sau</td><td>Cơ sở dữ liệu cục bộ của ứng dụng</td></tr>
 <tr><td>Cài đặt: độ phân giải, giao diện, kiểu dấu</td><td>Nhớ lựa chọn của bạn</td><td>Bộ nhớ cục bộ của ứng dụng</td></tr>
 <tr><td>Ảnh GIF bạn xuất</td><td>Chia sẻ ảnh động</td><td>Thư mục <code>Pictures/E Screen Recorder</code></td></tr>
@@ -51,7 +52,7 @@
 <tr><td>Quay màn hình (hộp thoại hệ thống, hỏi mỗi lần)</td><td>Ghi lại nội dung hiển thị. Android luôn hỏi bạn trước.</td></tr>
 <tr><td><code>FOREGROUND_SERVICE</code> (loại <em>mediaProjection</em>, <em>microphone</em>)</td><td>Giữ việc quay chạy ổn định khi bạn chuyển sang ứng dụng khác. Có thông báo đang quay.</td></tr>
 <tr><td><code>RECORD_AUDIO</code> (micro)</td><td>Chỉ khi bạn chọn quay có tiếng micro.</td></tr>
-<tr><td><code>SYSTEM_ALERT_WINDOW</code> (hiện trên ứng dụng khác)</td><td>Hiện chấm đánh dấu, đếm ngược 3·2·1 và dấu báo trước lên màn hình đang quay.</td></tr>
+<tr><td><code>SYSTEM_ALERT_WINDOW</code> (hiện trên ứng dụng khác)</td><td>Hiện chấm đánh dấu, đếm ngược 3·2·1 và dấu báo trước lên màn hình đang quay. Khi quay sạch với dấu tự động: một cửa sổ vô hình 1×1 điểm ảnh được Android báo <strong>lúc</strong> bạn chạm màn hình (chỉ thời điểm), để video tự dừng hình ở từng bước.</td></tr>
 <tr><td><code>POST_NOTIFICATIONS</code></td><td>Hiện nút Tạm dừng / Dừng khi đang quay.</td></tr>
 <tr><td><code>VIBRATE</code></td><td>Rung nhẹ xác nhận đã đánh dấu ở chế độ quay sạch.</td></tr>
 </tbody></table>
