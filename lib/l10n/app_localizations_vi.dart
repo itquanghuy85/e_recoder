@@ -621,15 +621,15 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get onbStep1 =>
-      'Khi đang quay, bật chế độ chỉ điểm trên thanh nổi, chọn dấu rồi đặt lên đích.';
+      'Bật “Hiển thị lần chạm” (Cài đặt → Tuỳ chọn nhà phát triển) để dấu đặt đúng chỗ bạn bấm. App có trang hướng dẫn từng bước.';
 
   @override
   String get onbStep2 =>
-      'Chế độ tự tắt sau khi đặt. Dấu vòng vàng thu vào đích, rồi giữ lại vài giây.';
+      'Bấm Bắt đầu quay, mở ứng dụng cần hướng dẫn và thao tác bình thường. Để dừng: kéo thanh thông báo xuống, bấm Dừng (hoặc quay lại app).';
 
   @override
   String get onbStep3 =>
-      'Bấm thật vào đích. Người xem đã biết cần nhìn vào đâu.';
+      'Quay xong, app tự dừng hình và đặt dấu ở từng chỗ bạn bấm. Muốn tự đặt dấu lúc quay: ở mục Dấu bấm chọn “Bấm tay khi quay”.';
 
   @override
   String get onbTitle3 => 'Cho phép vài quyền';
@@ -662,7 +662,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get permBatteryBody =>
-      'Một số máy (Xiaomi, Oppo, Vivo, Samsung) tự tắt ứng dụng chạy nền. Vào cài đặt ứng dụng và đặt Pin thành không hạn chế.';
+      'Một số máy (Xiaomi, Oppo, Vivo, Samsung) tự tắt ứng dụng chạy nền. Vào cài đặt ứng dụng, mục Pin (Oppo: “Mức sử dụng pin”), cho phép chạy nền / Không hạn chế.';
 
   @override
   String get permGranted => 'Đã cấp';
@@ -777,7 +777,8 @@ class AppL10nVi extends AppL10n {
   String get segmentSpeed => 'Tốc độ đoạn này';
 
   @override
-  String get trimHint => 'Chạm đoạn trên timeline rồi kéo hai đầu để cắt bớt.';
+  String get trimHint =>
+      'Chạm đoạn trên dòng thời gian rồi kéo hai đầu để cắt bớt.';
 
   @override
   String get markerAddHint =>
@@ -812,7 +813,7 @@ class AppL10nVi extends AppL10n {
   String get coverStyleBlur => 'Làm mờ';
 
   @override
-  String get coverStyleMosaic => 'Mosaic';
+  String get coverStyleMosaic => 'Ô vuông';
 
   @override
   String get coverStyleSpotlight => 'Tiêu điểm';
@@ -835,7 +836,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get coverHint =>
-      'Che số điện thoại, mật khẩu… bằng khối đặc, làm mờ hoặc mosaic; hoặc làm tối phần còn lại để nhấn mạnh một vùng (tiêu điểm). Kéo trên video để đặt vị trí.';
+      'Che số điện thoại, mật khẩu… bằng khối đặc, làm mờ hoặc ô vuông; hoặc làm tối phần còn lại để nhấn mạnh một vùng (tiêu điểm). Kéo trên video để đặt vị trí.';
 
   @override
   String get coverWidth => 'Rộng';
@@ -911,7 +912,7 @@ class AppL10nVi extends AppL10n {
   String get actionCaptions => 'Phụ đề';
 
   @override
-  String get actionClip => 'Cắt ghép clip';
+  String get actionClip => 'Cắt ghép đoạn';
 
   @override
   String get actionText => 'Chữ và hình';
@@ -1022,10 +1023,10 @@ class AppL10nVi extends AppL10n {
   String get seekForward => 'Tiến 1 giây';
 
   @override
-  String get timelineZoomOut => 'Thu nhỏ timeline';
+  String get timelineZoomOut => 'Thu nhỏ dòng thời gian';
 
   @override
-  String get timelineZoomIn => 'Phóng to timeline';
+  String get timelineZoomIn => 'Phóng to dòng thời gian';
 
   @override
   String get editorLoadError => 'Không mở được video để chỉnh sửa.';
@@ -1888,7 +1889,7 @@ class AppL10nVi extends AppL10n {
   String get presetGlitch => 'Glitch';
 
   @override
-  String get presetSticker => 'Sticker';
+  String get presetSticker => 'Nhãn dán';
 
   @override
   String get captionPanelAdd => '+ Thêm câu';

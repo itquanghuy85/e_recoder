@@ -1210,19 +1210,19 @@ abstract class AppL10n {
   /// No description provided for @onbStep1.
   ///
   /// In vi, this message translates to:
-  /// **'Khi đang quay, bật chế độ chỉ điểm trên thanh nổi, chọn dấu rồi đặt lên đích.'**
+  /// **'Bật “Hiển thị lần chạm” (Cài đặt → Tuỳ chọn nhà phát triển) để dấu đặt đúng chỗ bạn bấm. App có trang hướng dẫn từng bước.'**
   String get onbStep1;
 
   /// No description provided for @onbStep2.
   ///
   /// In vi, this message translates to:
-  /// **'Chế độ tự tắt sau khi đặt. Dấu vòng vàng thu vào đích, rồi giữ lại vài giây.'**
+  /// **'Bấm Bắt đầu quay, mở ứng dụng cần hướng dẫn và thao tác bình thường. Để dừng: kéo thanh thông báo xuống, bấm Dừng (hoặc quay lại app).'**
   String get onbStep2;
 
   /// No description provided for @onbStep3.
   ///
   /// In vi, this message translates to:
-  /// **'Bấm thật vào đích. Người xem đã biết cần nhìn vào đâu.'**
+  /// **'Quay xong, app tự dừng hình và đặt dấu ở từng chỗ bạn bấm. Muốn tự đặt dấu lúc quay: ở mục Dấu bấm chọn “Bấm tay khi quay”.'**
   String get onbStep3;
 
   /// No description provided for @onbTitle3.
@@ -1282,7 +1282,7 @@ abstract class AppL10n {
   /// No description provided for @permBatteryBody.
   ///
   /// In vi, this message translates to:
-  /// **'Một số máy (Xiaomi, Oppo, Vivo, Samsung) tự tắt ứng dụng chạy nền. Vào cài đặt ứng dụng và đặt Pin thành không hạn chế.'**
+  /// **'Một số máy (Xiaomi, Oppo, Vivo, Samsung) tự tắt ứng dụng chạy nền. Vào cài đặt ứng dụng, mục Pin (Oppo: “Mức sử dụng pin”), cho phép chạy nền / Không hạn chế.'**
   String get permBatteryBody;
 
   /// No description provided for @permGranted.
@@ -1492,7 +1492,7 @@ abstract class AppL10n {
   /// No description provided for @trimHint.
   ///
   /// In vi, this message translates to:
-  /// **'Chạm đoạn trên timeline rồi kéo hai đầu để cắt bớt.'**
+  /// **'Chạm đoạn trên dòng thời gian rồi kéo hai đầu để cắt bớt.'**
   String get trimHint;
 
   /// No description provided for @markerAddHint.
@@ -1558,7 +1558,7 @@ abstract class AppL10n {
   /// No description provided for @coverStyleMosaic.
   ///
   /// In vi, this message translates to:
-  /// **'Mosaic'**
+  /// **'Ô vuông'**
   String get coverStyleMosaic;
 
   /// No description provided for @coverStyleSpotlight.
@@ -1600,7 +1600,7 @@ abstract class AppL10n {
   /// No description provided for @coverHint.
   ///
   /// In vi, this message translates to:
-  /// **'Che số điện thoại, mật khẩu… bằng khối đặc, làm mờ hoặc mosaic; hoặc làm tối phần còn lại để nhấn mạnh một vùng (tiêu điểm). Kéo trên video để đặt vị trí.'**
+  /// **'Che số điện thoại, mật khẩu… bằng khối đặc, làm mờ hoặc ô vuông; hoặc làm tối phần còn lại để nhấn mạnh một vùng (tiêu điểm). Kéo trên video để đặt vị trí.'**
   String get coverHint;
 
   /// No description provided for @coverWidth.
@@ -1750,7 +1750,7 @@ abstract class AppL10n {
   /// No description provided for @actionClip.
   ///
   /// In vi, this message translates to:
-  /// **'Cắt ghép clip'**
+  /// **'Cắt ghép đoạn'**
   String get actionClip;
 
   /// No description provided for @actionText.
@@ -1942,13 +1942,13 @@ abstract class AppL10n {
   /// No description provided for @timelineZoomOut.
   ///
   /// In vi, this message translates to:
-  /// **'Thu nhỏ timeline'**
+  /// **'Thu nhỏ dòng thời gian'**
   String get timelineZoomOut;
 
   /// No description provided for @timelineZoomIn.
   ///
   /// In vi, this message translates to:
-  /// **'Phóng to timeline'**
+  /// **'Phóng to dòng thời gian'**
   String get timelineZoomIn;
 
   /// No description provided for @editorLoadError.
@@ -3580,7 +3580,7 @@ abstract class AppL10n {
   /// No description provided for @presetSticker.
   ///
   /// In vi, this message translates to:
-  /// **'Sticker'**
+  /// **'Nhãn dán'**
   String get presetSticker;
 
   /// No description provided for @captionPanelAdd.

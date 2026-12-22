@@ -623,15 +623,15 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get onbStep1 =>
-      'While recording, turn on point mode in the floating bar, pick a marker and place it on the target.';
+      'Turn on “Show taps” (Settings → Developer options) so each mark lands exactly where you pressed. The app has a step-by-step guide.';
 
   @override
   String get onbStep2 =>
-      'Point mode switches off after placing. The amber ring closes in on the target and the marker stays for a few seconds.';
+      'Tap Start recording, open the app you are showing and use it as usual. To stop: pull down the notification shade and tap Stop (or come back to the app).';
 
   @override
   String get onbStep3 =>
-      'Now tap the real target. The viewer already knows where to look.';
+      'When you stop, the app pauses at each step and marks every place you pressed. To place marks yourself while recording: under Tap marks choose “By hand while recording”.';
 
   @override
   String get onbTitle3 => 'Allow a few permissions';
