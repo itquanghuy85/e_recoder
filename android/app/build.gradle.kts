@@ -8,11 +8,22 @@ plugins {
 }
 
 // Release signing: put the upload keystore details in android/key.properties (never committed,
-// see key.properties.example). Without it the release build is signed with the debug key so that
-// `flutter build apk --release` still works for local checks.
+// see key.properties.example). Without it a release build STOPS with an error: silently signing with
+// the debug key made a "release" that could not be installed over the real one (Z Fold, 12/2026).
+// For a local check without the key: `flutter build apk --release -PallowDebugSigning=true`.
 val keyProps = Properties().apply {
     val f = rootProject.file("key.properties")
     if (f.exists()) f.inputStream().use { load(it) }
+}
+val allowDebugSigning = (project.findProperty("allowDebugSigning") as String?) == "true"
+gradle.taskGraph.whenReady {
+    val release = allTasks.any { it.project == project && it.name.contains("Release") && it.name.startsWith("package") }
+    if (release && keyProps.getProperty("storeFile") == null && !allowDebugSigning) {
+        throw GradleException(
+            "Release signing key missing: create android/key.properties (see key.properties.example), " +
+                "or pass -PallowDebugSigning=true for a local, debug-signed check build.",
+        )
+    }
 }
 
 android {

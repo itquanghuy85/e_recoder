@@ -193,7 +193,7 @@ class RecorderService : Service(), ControlBar.Listener {
         layer = l
         if (config.armShake) shake = ShakeDetector(this) { arm() }.also { it.start() }
         if (config.watchTouches) {
-            watcher = TouchWatcher(this) { eventUptimeMs, _, _ -> addTouch(eventUptimeMs) }.also { it.show() }
+            watcher = TouchWatcher(this) { eventUptimeMs -> addTouch(eventUptimeMs) }.also { it.show() }
         }
         updateNotification(0)
     }
@@ -210,8 +210,14 @@ class RecorderService : Service(), ControlBar.Listener {
         // A touch while our own app is in front is Pause / Stop on its live view, not part of what is shown.
         val ago = (android.os.SystemClock.uptimeMillis() - eventUptimeMs).coerceIn(0L, 1000L)
         val t = (elapsedMs() - ago).coerceAtLeast(0L)
-        if (paused || appInFront) {
-            DiagLog.log("touch", "t=$t dropped paused=$paused appInFront=$appInFront")
+        // On the lock screen the touches are a PIN or pattern being entered: never keep when they happened.
+        val locked = try {
+            (getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked
+        } catch (_: Exception) {
+            false
+        }
+        if (paused || appInFront || locked) {
+            DiagLog.log("touch", "t=$t dropped paused=$paused appInFront=$appInFront locked=$locked")
             return
         }
         touches.add(mapOf("tMs" to t, "x" to -1.0, "y" to -1.0, "durMs" to 0L, "dist" to 0.0))
