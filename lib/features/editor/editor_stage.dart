@@ -1005,6 +1005,19 @@ class _EditorStageState extends State<EditorStage> {
     );
   }
 
+  /// Time inside an overlay's life for its motion. While the video is paused, the SELECTED overlay is
+  /// shown settled (past its way in, before its way out): a new text is added at the playhead, which is
+  /// its very first frame, and fading in it was fully transparent there, so it looked like nothing was
+  /// added. Playing (and the export) still show the real motion.
+  int _local(String id, int t, int start, int end, ItemMotion m) {
+    final local = t - start;
+    if (id != c.selectedId || widget.video.value.isPlaying) return local;
+    final life = end - start;
+    final ms = math.max(1, math.min(m.enterExitMs, life ~/ 2));
+    if (life <= 2 * ms) return life ~/ 2;
+    return local.clamp(ms, life - ms);
+  }
+
   Widget _imageWidget(ImageItem im, StageGeometry g, int t) {
     final st = motionAt(
       im.motion,
@@ -1012,7 +1025,7 @@ class _EditorStageState extends State<EditorStage> {
       y: im.y,
       scale: 1,
       opacity: im.opacity,
-      t: t - im.startMs,
+      t: _local(im.id, t, im.startMs, im.endMs, im.motion),
       lifeMs: im.endMs - im.startMs,
     );
     final cw = im.widthFrac * g.w;
@@ -1034,7 +1047,7 @@ class _EditorStageState extends State<EditorStage> {
       y: sh.y,
       scale: 1,
       opacity: sh.opacity,
-      t: t - sh.startMs,
+      t: _local(sh.id, t, sh.startMs, sh.endMs, sh.motion),
       lifeMs: sh.endMs - sh.startMs,
     );
     return FutureBuilder<RenderedImage>(
@@ -1066,7 +1079,7 @@ class _EditorStageState extends State<EditorStage> {
       y: x.y,
       scale: 1,
       opacity: x.opacity,
-      t: t - x.startMs,
+      t: _local(x.id, t, x.startMs, x.endMs, x.motion),
       lifeMs: x.endMs - x.startMs,
     );
     if (x.cues != null) {
@@ -1076,7 +1089,7 @@ class _EditorStageState extends State<EditorStage> {
         y: x.y,
         scale: 1,
         opacity: x.opacity,
-        t: t - x.startMs,
+        t: _local(x.id, t, x.startMs, x.endMs, x.motion),
         lifeMs: x.endMs - x.startMs,
       );
       return FutureBuilder<RenderedImage?>(

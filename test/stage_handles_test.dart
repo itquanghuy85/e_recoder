@@ -162,4 +162,19 @@ void main() {
     expect(after.cues, isNotNull);
     await tester.pump(const Duration(milliseconds: 100));
   });
+
+  // Found on a phone: "Add text" at the playhead showed only an empty frame. The text fades in, and its
+  // first frame (where the paused playhead is) was fully transparent.
+  testWidgets('a text just added is visible at the paused playhead', (tester) async {
+    c.addText();
+    await pump(tester);
+    await tester.pump(const Duration(milliseconds: 50));
+    final img = find.byType(Image);
+    expect(img, findsWidgets);
+    final op = tester.widget<Opacity>(
+      find.ancestor(of: img.first, matching: find.byType(Opacity)).first,
+    );
+    expect(op.opacity, greaterThan(0.9));
+    await tester.pump(const Duration(milliseconds: 100));
+  });
 }
