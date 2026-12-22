@@ -190,7 +190,10 @@ class _EditorStageState extends State<EditorStage> {
   /// Size of the frame drawn around a text: the text itself, or for a caption the line showing now
   /// (else its longest line), wrapped like the renderer wraps it.
   Size _textFrameSize(TextItem tx, StageGeometry g) {
-    final size = _sizeOf(tx) * g.kOutput;
+    // The renderer draws sizeU in U = output width / 360 (OverlayRenderers.renderText): on the stage
+    // that is sizeU * g.w / 360. Measuring in plain output pixels made the frame half as tall as the
+    // text on a 720 px video, so its two lines sat right over the letters and hid them.
+    final size = _sizeOf(tx) * g.w / 360;
     var text = tx.text;
     var pad = 0.0;
     final cues = tx.cues;

@@ -55,13 +55,16 @@ void main() {
     await tester.pump();
   }
 
-  /// The selected text's frame on the 360 x 800 stage (the output frame is 720 x 1600, so k = 0.5).
+  /// The selected text's frame on the 360 x 800 stage. The renderer draws sizeU in U = output
+  /// width / 360, so on a 360 px wide stage one U is one stage pixel, whatever the output size.
+  /// (It used to be measured in output pixels, k = 0.5 here: the frame was half as tall as the text
+  /// and on a phone its lines hid a new text completely.)
   Rect frameOfText() {
     final t = c.project.texts.single;
     return Rect.fromCenter(
       center: Offset(t.x * 360, t.y * 800),
-      width: math.max(60, t.text.length * t.sizeU * 0.55 * 0.5),
-      height: t.sizeU * 1.5 * 0.5,
+      width: math.max(60, math.min(t.text.length * t.sizeU * 0.55, 360 * 0.94)),
+      height: t.sizeU * 1.5,
     );
   }
 
@@ -139,8 +142,8 @@ void main() {
     // "Câu mới" is the default line: 7 characters at the caption size, on a 360 px wide stage.
     final f = Rect.fromCenter(
       center: Offset(item.x * 360, item.y * 800),
-      width: math.max(60, 7 * style0 * 0.55 * 0.5),
-      height: style0 * 1.5 * 0.5,
+      width: math.max(60, 7 * style0 * 0.55),
+      height: style0 * 1.5,
     );
     final g = await tester.startGesture(f.bottomRight);
     await g.moveBy(const Offset(30, 30));
