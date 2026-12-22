@@ -424,7 +424,7 @@ abstract class AppL10n {
   /// No description provided for @errSave.
   ///
   /// In vi, this message translates to:
-  /// **'Không lưu được video vào bộ nhớ máy.'**
+  /// **'Chưa lưu được video vào thư viện (có thể máy đầy bộ nhớ). Video vẫn được giữ lại; hãy giải phóng bộ nhớ rồi mở lại app để lưu.'**
   String get errSave;
 
   /// No description provided for @savedIndexing.

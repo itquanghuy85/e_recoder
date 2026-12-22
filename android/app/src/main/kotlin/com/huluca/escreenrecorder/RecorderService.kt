@@ -72,8 +72,29 @@ class RecorderService : Service(), ControlBar.Listener {
 
     private fun handleStart(intent: Intent) {
         val config = RecorderBus.pendingConfig
-        if (config == null || session != null || RecorderBus.phase != RecorderBus.IDLE) {
-            stopSelf(); return
+        // Busy (recording, counting down or saving): this service is already in the foreground; a stray
+        // start must not stop it.
+        if (session != null || RecorderBus.phase != RecorderBus.IDLE) return
+        if (config == null) {
+            // The app was killed while the consent dialog was up, so the settings are gone. A service started
+            // with startForegroundService must still go foreground before it stops, or Android kills the app.
+            try {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.createNotificationChannel(
+                    NotificationChannel(CHANNEL, getString(R.string.channel_recording), NotificationManager.IMPORTANCE_LOW),
+                )
+                startForeground(
+                    NOTIF_ID,
+                    Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_rec)
+                        .setContentTitle(getString(R.string.notif_title_countdown)).build(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+                )
+            } catch (e: Exception) {
+                DiagLog.log("svc", "start without config: ${e.javaClass.simpleName}")
+            }
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
         }
         goForeground(config, getString(R.string.notif_title_countdown), 0)
         val code = intent.getIntExtra(EXTRA_CODE, 0)
@@ -283,6 +304,9 @@ class RecorderService : Service(), ControlBar.Listener {
 
     override fun onStop() {
         val s = session
+        // A second Stop while the recording is being saved (the notification still shows the button) must not
+        // tear the service down under the save: that would let a new recording delete the file being saved.
+        if (s == null && RecorderBus.phase == RecorderBus.SAVING) return
         if (s == null) { // cancelled while counting down, or nothing running
             finishAndClose(); return
         }
@@ -302,12 +326,18 @@ class RecorderService : Service(), ControlBar.Listener {
             var errorCode: String? = null
             if (ok && file != null && file.length() > 0) {
                 saved = MediaRepo.save(this, file, durationMs)
-                if (saved == null) errorCode = "save_failed"
-                else if (cfg != null) saved = saved + mapOf("width" to cfg.width, "height" to cfg.height, "marks" to savedMarks, "touches" to savedTouches)
+                if (saved == null) {
+                    errorCode = "save_failed"
+                    // Never throw a good recording away: the copy into Movies failed (often for lack of room
+                    // for a second copy). Keep it (a rename, no extra space) and save it again later.
+                    MediaRepo.keepUnsaved(this, file, durationMs)
+                } else if (cfg != null) {
+                    saved = saved + mapOf("width" to cfg.width, "height" to cfg.height, "marks" to savedMarks, "touches" to savedTouches)
+                }
             } else {
                 errorCode = "empty_recording"
             }
-            file?.delete()
+            if (file?.exists() == true) file.delete()
             DiagLog.log("svc", "stop ok=$ok saved=${saved?.get("uri")} error=$errorCode touches=${savedTouches.size} marks=${savedMarks.size}")
             main.post {
                 // Go idle first, then announce the result: a new recording started right after

@@ -67,6 +67,33 @@ object MediaRepo {
         )
     }
 
+    /** Recordings whose copy into Movies failed; kept here (same disk, a rename) until a later save works. */
+    fun unsavedDir(ctx: Context): File = File(ctx.filesDir, "unsaved")
+
+    /** Moves [file] aside so it survives; its duration rides in the name. False if even that failed. */
+    fun keepUnsaved(ctx: Context, file: File, durationMs: Long): Boolean {
+        val dir = unsavedDir(ctx).also { it.mkdirs() }
+        val ok = file.renameTo(File(dir, "${durationMs}_${file.name}"))
+        DiagLog.log("save", "kept unsaved ok=$ok size=${file.length()}")
+        return ok
+    }
+
+    /** Tries again to save every kept recording; a saved one is removed from the side folder. Returns how many. */
+    @Synchronized
+    fun retryUnsaved(ctx: Context): Int {
+        val files = unsavedDir(ctx).listFiles()?.filter { it.isFile && it.length() > 0 } ?: return 0
+        var n = 0
+        for (f in files) {
+            val durationMs = f.name.substringBefore('_').toLongOrNull() ?: 0L
+            if (save(ctx, f, durationMs) != null) {
+                f.delete()
+                n++
+            }
+        }
+        if (files.isNotEmpty()) DiagLog.log("save", "retry unsaved ${files.size} saved=$n")
+        return n
+    }
+
     /** Whether MediaStore will hand this row to a normal query (published, with bytes). */
     private fun isIndexed(ctx: Context, uri: Uri): Boolean = try {
         ctx.contentResolver.query(

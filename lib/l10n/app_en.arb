@@ -54,7 +54,7 @@
   "errStart": "Could not start recording. Please try again.",
   "errCapture": "The recording was interrupted.",
   "errEmpty": "The video has no data. Please record again.",
-  "errSave": "Could not save the video to the device.",
+  "errSave": "The video could not be saved to the library yet (the phone may be full). It is kept; free some space and reopen the app to save it.",
   "savedIndexing": "Video saved. The library is still updating; try again in a moment.",
   "libraryTitle": "Library",
   "pickVideoFromDevice": "Choose a video from the phone",

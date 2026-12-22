@@ -188,7 +188,8 @@ class AppL10nEn extends AppL10n {
   String get errEmpty => 'The video has no data. Please record again.';
 
   @override
-  String get errSave => 'Could not save the video to the device.';
+  String get errSave =>
+      'The video could not be saved to the library yet (the phone may be full). It is kept; free some space and reopen the app to save it.';
 
   @override
   String get savedIndexing =>

@@ -88,7 +88,7 @@
   "errStart": "Không bắt đầu quay được. Hãy thử lại.",
   "errCapture": "Quá trình quay bị gián đoạn.",
   "errEmpty": "Video không có dữ liệu. Hãy quay lại.",
-  "errSave": "Không lưu được video vào bộ nhớ máy.",
+  "errSave": "Chưa lưu được video vào thư viện (có thể máy đầy bộ nhớ). Video vẫn được giữ lại; hãy giải phóng bộ nhớ rồi mở lại app để lưu.",
   "savedIndexing": "Đã lưu video. Thư viện đang cập nhật, thử lại sau giây lát.",
   "pickVideoFromDevice": "Chọn video từ máy",
   "pickVideoFailed": "Không mở được video này.",

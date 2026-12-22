@@ -188,7 +188,8 @@ class AppL10nVi extends AppL10n {
   String get errEmpty => 'Video không có dữ liệu. Hãy quay lại.';
 
   @override
-  String get errSave => 'Không lưu được video vào bộ nhớ máy.';
+  String get errSave =>
+      'Chưa lưu được video vào thư viện (có thể máy đầy bộ nhớ). Video vẫn được giữ lại; hãy giải phóng bộ nhớ rồi mở lại app để lưu.';
 
   @override
   String get savedIndexing =>

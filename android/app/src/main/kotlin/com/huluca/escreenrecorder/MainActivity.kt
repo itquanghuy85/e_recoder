@@ -44,6 +44,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         DiagLog.init(this)
         DiagLog.log("act", "engine configured")
+        // A recording that could not be copied into Movies earlier (no room then) is saved now if it can be.
+        if (RecorderBus.phase == RecorderBus.IDLE) io.execute { MediaRepo.retryUnsaved(applicationContext) }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "escreenrecorder/recorder").setMethodCallHandler(::onCall)
         EventChannel(messenger, "escreenrecorder/recorder/events").setStreamHandler(object : EventChannel.StreamHandler {
