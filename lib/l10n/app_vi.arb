@@ -907,7 +907,7 @@
   "markerSizeTitle": "Cỡ dấu (xem trước bên dưới)",
   "resultExport": "Xuất ngay",
   "resultEdit": "Sửa thêm",
-  "resultBack": "Quay lại",
+  "resultBack": "Quay video mới",
   "resultExporting": "Đang xuất video...",
   "resultExported": "Đã xuất: {name}",
   "@resultExported": { "placeholders": { "name": { "type": "String" } } },

@@ -14,6 +14,7 @@ import '../editor/editor_screen.dart';
 import '../editor/editor_stage.dart';
 import '../editor/project_store.dart';
 import '../library/media_repository.dart';
+import '../library/player_screen.dart';
 import '../marker/marker_settings.dart';
 import '../record/recorder_controller.dart';
 import '../setup/setup_guide_screen.dart';
@@ -42,6 +43,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   _Phase _phase = _Phase.building;
   double _progress = 0;
   String? _exportedName;
+  ExportDoneEvent? _exported;
   ExportQuality _quality = ExportQuality.original;
 
   @override
@@ -176,11 +178,40 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         ref.invalidate(mediaListProvider);
         _phase = _Phase.done;
         _exportedName = s.result?.name;
+        _exported = s.result;
       case ExportPhase.error:
         _phase = _Phase.error;
       case ExportPhase.idle:
         break;
     }
+  }
+
+  /// A long video must not hold the person on this screen: stop the export and go back to the choices.
+  Future<void> _cancelExport() async {
+    await _ctl?.cancelExport();
+    if (mounted) setState(() => _phase = _Phase.idle);
+  }
+
+  void _view() {
+    final r = _exported;
+    final c = _ctl;
+    if (r == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerScreen(
+          entry: MediaEntry(
+            uri: r.uri,
+            name: r.name,
+            durationMs: r.durationMs,
+            size: r.size,
+            width: c?.project.frameW ?? widget.entry.width,
+            height: c?.project.frameH ?? widget.entry.height,
+            fps: widget.entry.fps,
+            dateAdded: DateTime.now(),
+          ),
+        ),
+      ),
+    );
   }
 
   String _qualityLabel(AppL10n t, ExportQuality q) => switch (q) {
@@ -302,8 +333,9 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 28,
+        // At least one line high so the buttons below do not jump; grows when a large font wraps it.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 28),
           child: switch (_phase) {
             _Phase.building => Row(
               children: [
@@ -313,7 +345,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
                 const SizedBox(width: Space.sm),
-                StreamBuilder<int>(
+                Expanded(
+                  child: StreamBuilder<int>(
                   stream: Stream.periodic(
                     const Duration(milliseconds: 500),
                     (i) => i,
@@ -334,6 +367,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                       style: tt.bodyMedium,
                     );
                   },
+                  ),
                 ),
               ],
             ),
@@ -341,14 +375,49 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               children: [
                 Expanded(child: LinearProgressIndicator(value: _progress)),
                 const SizedBox(width: Space.sm),
-                Text(t.resultExporting, style: tt.bodyMedium),
+                Text(
+                  t.exportRunning((_progress * 100).round()),
+                  style: tt.bodyMedium,
+                ),
+                const SizedBox(width: Space.xs),
+                TextButton(
+                  key: const ValueKey('result_cancel'),
+                  onPressed: _cancelExport,
+                  child: Text(t.cancel),
+                ),
               ],
             ),
-            _Phase.done => Text(
-              key: const ValueKey('result_done'),
-              t.resultExported(_exportedName ?? ''),
-              style: tt.bodyMedium?.copyWith(color: c.tertiary),
-              overflow: TextOverflow.ellipsis,
+            _Phase.done => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  key: const ValueKey('result_done'),
+                  t.resultExported(_exportedName ?? ''),
+                  style: tt.bodyMedium?.copyWith(color: c.tertiary),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (_exported != null)
+                  Wrap(
+                    spacing: Space.sm,
+                    children: [
+                      TextButton.icon(
+                        key: const ValueKey('result_share'),
+                        onPressed: () => ref
+                            .read(nativeRecorderProvider)
+                            .share(_exported!.uri),
+                        icon: const Icon(Icons.share_outlined),
+                        label: Text(t.menuShare),
+                      ),
+                      if (!_exported!.isGif)
+                        TextButton.icon(
+                          key: const ValueKey('result_view'),
+                          onPressed: _view,
+                          icon: const Icon(Icons.play_circle_outline),
+                          label: Text(t.actionView),
+                        ),
+                    ],
+                  ),
+              ],
             ),
             _Phase.error => Text(
               key: const ValueKey('result_error'),
@@ -486,7 +555,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                 Space.lg,
               );
               final controls = _controls(t, tt, c, busy);
-              if (constraints.maxWidth > constraints.maxHeight) {
+              // Side by side only when there is room for both (a Z Flip cover screen is wider than
+              // tall but far too small for two columns).
+              if (constraints.maxWidth > constraints.maxHeight &&
+                  constraints.maxWidth >= 560) {
                 final side = (constraints.maxWidth * 0.42).clamp(
                   280.0,
                   420.0,
@@ -524,7 +596,14 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                     const SizedBox(height: Space.sm),
                     Expanded(child: _preview(t, c, busy)),
                     const SizedBox(height: Space.md),
-                    controls,
+                    // Large font, the "show taps" note or a small screen: the controls scroll instead
+                    // of squeezing the preview to nothing.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * 0.62,
+                      ),
+                      child: SingleChildScrollView(child: controls),
+                    ),
                   ],
                 ),
               );

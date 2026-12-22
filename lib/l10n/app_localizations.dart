@@ -4108,7 +4108,7 @@ abstract class AppL10n {
   /// No description provided for @resultBack.
   ///
   /// In vi, this message translates to:
-  /// **'Quay lại'**
+  /// **'Quay video mới'**
   String get resultBack;
 
   /// No description provided for @resultExporting.

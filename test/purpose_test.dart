@@ -460,7 +460,8 @@ void main() {
       expect(find.byKey(const ValueKey('result_back')), findsOneWidget);
       expect(find.text('Sửa thêm'), findsOneWidget);
       expect(find.text('Xuất ngay'), findsOneWidget);
-      expect(find.text('Quay lại'), findsOneWidget);
+      // "Quay lại" read as "go back"; it records a new video.
+      expect(find.text('Quay video mới'), findsOneWidget);
     });
 
     testWidgets('Export now exports the recording at once', (tester) async {
@@ -480,6 +481,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const ValueKey('result_done')), findsOneWidget);
       expect(find.text('Đã xuất: ESR_edit_9.mp4'), findsOneWidget);
+      // what to do with it, right here
+      expect(find.byKey(const ValueKey('result_share')), findsOneWidget);
+      expect(find.byKey(const ValueKey('result_view')), findsOneWidget);
+    });
+
+    testWidgets('an export in progress can be cancelled', (tester) async {
+      final fake = await open(tester, {'purpose': Purpose.plain.index});
+      await tester.tap(find.byKey(const ValueKey('result_export')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Đang xuất 0%'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('result_cancel')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(fake.calls, contains('cancelExport'));
+      final export = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('result_export')),
+      );
+      expect(export.onPressed, isNotNull);
+    });
+
+    testWidgets('large font on a small phone: no overflow', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, {'purpose': Purpose.tutorial.index});
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('result_export')), findsOneWidget);
     });
 
     testWidgets('Record again goes back to the recorder', (tester) async {

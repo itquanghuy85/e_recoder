@@ -2178,7 +2178,7 @@ class AppL10nVi extends AppL10n {
   String get resultEdit => 'Sửa thêm';
 
   @override
-  String get resultBack => 'Quay lại';
+  String get resultBack => 'Quay video mới';
 
   @override
   String get resultExporting => 'Đang xuất video...';
