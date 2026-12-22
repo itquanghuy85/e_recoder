@@ -19,6 +19,53 @@ object AudioDecode {
      * sound (0 = all of it).
      */
     fun decode(maxMs: Long = 0, open: (MediaExtractor) -> Unit): Pcm {
+        var buf = ShortArray(0)
+        var n = 0
+        var rate = 0
+        var channels = 1
+        run(maxMs, open) { sb, r, ch ->
+            rate = r; channels = ch
+            if (buf.isEmpty()) buf = ShortArray(r * ch * 5)
+            while (sb.hasRemaining()) {
+                if (n == buf.size) buf = buf.copyOf(buf.size * 2)
+                buf[n++] = sb.get()
+            }
+        }
+        val frames = n / channels
+        return Pcm(rate, channels, buf.copyOf(frames * channels))
+    }
+
+    /**
+     * The sound as mono 16 kHz, mixed down and averaged while it is decoded: half an hour stays near 60 MB
+     * instead of the ~350 MB (and a crash) of keeping the original stereo 48 kHz first.
+     */
+    fun decodeMono16k(maxMs: Long = 0, open: (MediaExtractor) -> Unit): ShortArray {
+        val outRate = 16_000
+        var out = ShortArray(outRate * 60)
+        var n = 0
+        var acc = 0L // input frames seen, scaled by outRate
+        var sum = 0L
+        var cnt = 0
+        run(maxMs, open) { sb, rate, ch ->
+            while (sb.remaining() >= ch) {
+                var m = 0
+                for (c in 0 until ch) m += sb.get()
+                sum += m / ch
+                cnt++
+                acc += outRate
+                if (acc >= rate) {
+                    acc -= rate
+                    if (n == out.size) out = out.copyOf(out.size + out.size / 2)
+                    out[n++] = (sum / cnt).toInt().toShort()
+                    sum = 0; cnt = 0
+                }
+            }
+        }
+        return out.copyOf(n)
+    }
+
+    /** Decodes and hands each block of interleaved 16-bit samples to [sink] with the current rate and channels. */
+    private fun run(maxMs: Long, open: (MediaExtractor) -> Unit, sink: (java.nio.ShortBuffer, Int, Int) -> Unit) {
         val ex = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -33,8 +80,6 @@ object AudioDecode {
             codec.start()
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            var buf = ShortArray(rate * channels * 5)
-            var n = 0
             val limitUs = if (maxMs > 0) maxMs * 1000 else Long.MAX_VALUE
             val info = MediaCodec.BufferInfo()
             var eos = false
@@ -69,11 +114,7 @@ object AudioDecode {
                         val ob = codec.getOutputBuffer(o)!!
                         ob.position(info.offset)
                         ob.limit(info.offset + info.size)
-                        val sb = ob.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-                        while (sb.hasRemaining()) {
-                            if (n == buf.size) buf = buf.copyOf(buf.size * 2)
-                            buf[n++] = sb.get()
-                        }
+                        sink(ob.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer(), rate, channels)
                         codec.releaseOutputBuffer(o, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) { done = true; break }
                     }
@@ -81,8 +122,6 @@ object AudioDecode {
                 }
                 if (!fed && !drained && eos) Thread.sleep(1)
             }
-            val frames = n / channels
-            return Pcm(rate, channels, buf.copyOf(frames * channels))
         } finally {
             try { codec?.stop() } catch (_: Exception) {}
             codec?.release()

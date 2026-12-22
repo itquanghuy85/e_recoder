@@ -1144,15 +1144,36 @@ class EditorController extends ChangeNotifier {
 
   /// Runs the on-device recogniser over the video's sound and returns the phrases it heard (each with
   /// its start / end), or null when it was cancelled or failed ([sttError] says why for a failure).
+  /// How long the job may show no progress at all before it is given up (a phrase takes at most ~70 s).
+  static Duration sttStallLimit = const Duration(minutes: 3);
+
   Future<List<SttPiece>?> _runStt(String lang) async {
     await native.sttStart(_project.sourceUri, lang);
+    var lastKey = '';
+    var lastMove = DateTime.now();
     while (true) {
       await Future<void>.delayed(sttPoll);
       if (_disposed) return null;
       final s = await native.sttStatus();
+      // Another video's job took over (started from elsewhere): its words must never land here.
+      if (s.uri.isNotEmpty && s.uri != _project.sourceUri) {
+        sttError = 'error';
+        return null;
+      }
       sttProgress = s;
       notifyListeners();
       if (s.finished) break;
+      // Nothing moved for too long (the recogniser hung): stop waiting and say so, instead of a
+      // spinner that never ends and a caption tool that stays locked.
+      final key = '${s.state}/${s.done}';
+      if (key != lastKey) {
+        lastKey = key;
+        lastMove = DateTime.now();
+      } else if (DateTime.now().difference(lastMove) > sttStallLimit) {
+        await native.sttCancel();
+        sttError = 'stalled';
+        return null;
+      }
     }
     final s = sttProgress!;
     if (s.state == 'cancelled') return null;
@@ -1959,6 +1980,8 @@ class EditorController extends ChangeNotifier {
     _disposed = true;
     // A voice-over still recording must not outlive the screen.
     if (recordingVoice) unawaited(native.stopVoice());
+    // Captions still being made for this video stop with it, so they can never land in the next one.
+    if (sttBusy) unawaited(native.sttCancel());
     _saveTimer?.cancel();
     _sub.cancel();
     // Fire and forget: the project must survive leaving the screen.

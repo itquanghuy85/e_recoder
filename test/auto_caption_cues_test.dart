@@ -42,6 +42,38 @@ void main() {
   tearDown(() => c.dispose());
 
   group('generateCaptionCues', () {
+    test('words from another video\'s job are never imported', () async {
+      fake.sttNext = const SttStatus(
+        state: 'done',
+        done: 1,
+        total: 1,
+        error: '',
+        uri: 'content://v/OTHER',
+        pieces: [SttPiece(500, 2500, 'của video khác')],
+      );
+      expect(await c.generateCaptionCues('vi-VN'), 0);
+      expect(c.project.texts, isEmpty);
+      expect(c.sttError, 'error');
+      expect(c.sttBusy, isFalse);
+    });
+
+    test('a job that stops moving is given up, cancelled and reported', () async {
+      final keep = EditorController.sttStallLimit;
+      EditorController.sttStallLimit = Duration.zero;
+      addTearDown(() => EditorController.sttStallLimit = keep);
+      fake.sttNext = const SttStatus(
+        state: 'preparing',
+        done: 0,
+        total: 0,
+        error: '',
+        pieces: [],
+      );
+      expect(await c.generateCaptionCues('vi-VN'), 0);
+      expect(c.sttError, 'stalled');
+      expect(fake.calls, contains('sttCancel'));
+      expect(c.sttBusy, isFalse);
+    });
+
     test(
       'makes ONE caption item whose lines carry word timing, in one undo step',
       () async {

@@ -729,9 +729,13 @@ class SttStatus {
     required this.total,
     required this.error,
     required this.pieces,
+    this.uri = '',
   });
 
   final String state;
+
+  /// The video this job is for (empty from an older native side).
+  final String uri;
   final int done;
   final int total;
   final String error;
@@ -745,6 +749,7 @@ class SttStatus {
     done: (m['done'] as num).toInt(),
     total: (m['total'] as num).toInt(),
     error: m['error'] as String? ?? '',
+    uri: m['uri'] as String? ?? '',
     pieces: [
       for (final p in (m['pieces'] as List? ?? const []))
         SttPiece(
