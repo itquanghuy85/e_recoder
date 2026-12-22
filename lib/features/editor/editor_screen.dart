@@ -526,7 +526,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 Semantics(
                   identifier: 'editor_waiting_marks',
                   liveRegion: true,
-                  child: Text(t.editorWaitingMarks, textAlign: TextAlign.center),
+                  child: Text(
+                    t.editorWaitingMarks,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ],
             ],
@@ -610,93 +613,130 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           ],
         ),
         body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: SwipeZone(
-                  onSwipe: _swipe,
-                  enabled: _swipeOk,
-                  child: Container(
-                    color: cs.surfaceContainerLowest,
-                    padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: EditorStage(
-                            controller: c,
-                            video: v,
-                            pipVideos: _extras?.pips ?? const {},
-                            repaint: _extras,
-                            captureKey: _stageKey,
-                          ),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final wide = box.maxWidth > box.maxHeight && box.maxHeight < 600;
+              final sideW = (box.maxWidth * 0.56).clamp(320.0, 640.0);
+              final preview = SwipeZone(
+                onSwipe: _swipe,
+                enabled: _swipeOk,
+                child: Container(
+                  color: cs.surfaceContainerLowest,
+                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: EditorStage(
+                          controller: c,
+                          video: v,
+                          pipVideos: _extras?.pips ?? const {},
+                          repaint: _extras,
+                          captureKey: _stageKey,
                         ),
-                        Positioned(
-                          top: 0,
-                          right: Space.sm,
-                          child: Semantics(
-                            identifier: 'editor_fullscreen',
-                            child: IconButton.filledTonal(
-                              tooltip: t.enterFullscreen,
-                              onPressed: () => showEditorFullscreen(
-                                context,
-                                controller: c,
-                                video: v,
-                                pipVideos: _extras?.pips ?? const {},
-                                repaint: _extras,
-                                onToggle: _togglePlay,
-                              ),
-                              icon: const Icon(Icons.fullscreen),
+                      ),
+                      Positioned(
+                        top: 0,
+                        right: Space.sm,
+                        child: Semantics(
+                          identifier: 'editor_fullscreen',
+                          child: IconButton.filledTonal(
+                            tooltip: t.enterFullscreen,
+                            onPressed: () => showEditorFullscreen(
+                              context,
+                              controller: c,
+                              video: v,
+                              pipVideos: _extras?.pips ?? const {},
+                              repaint: _extras,
+                              onToggle: _togglePlay,
                             ),
+                            icon: const Icon(Icons.fullscreen),
                           ),
                         ),
-                        const SwipeHint(),
-                      ],
+                      ),
+                      const SwipeHint(),
+                    ],
+                  ),
+                ),
+              );
+              final controls = <Widget>[
+                SwipeZone(
+                  onSwipe: _swipe,
+                  child: _Transport(
+                    controller: c,
+                    busy: _driver?.busy,
+                    onToggle: _togglePlay,
+                    onZoomOut: () => _timelineKey.currentState?.zoomBy(1 / 1.5),
+                    onZoomIn: () => _timelineKey.currentState?.zoomBy(1.5),
+                    onFit: () => _timelineKey.currentState?.zoomToFit(
+                      wide ? sideW : box.maxWidth,
                     ),
                   ),
                 ),
-              ),
-              SwipeZone(
-                onSwipe: _swipe,
-                child: _Transport(
-                  controller: c,
-                  busy: _driver?.busy,
-                  onToggle: _togglePlay,
-                  onZoomOut: () => _timelineKey.currentState?.zoomBy(1 / 1.5),
-                  onZoomIn: () => _timelineKey.currentState?.zoomBy(1.5),
-                  onFit: () => _timelineKey.currentState?.zoomToFit(
-                    MediaQuery.sizeOf(context).width,
+                _SelectBar(c: c),
+                SwipeZone(
+                  onSwipe: _swipe,
+                  child: EditorTimeline(
+                    key: _timelineKey,
+                    controller: c,
+                    onScrubStart: _scrubStart,
+                    onScrubEnd: _scrubEnd,
                   ),
                 ),
-              ),
-              _SelectBar(c: c),
-              SwipeZone(
-                onSwipe: _swipe,
-                child: EditorTimeline(
-                  key: _timelineKey,
+                const Divider(),
+                EditorTools(
                   controller: c,
-                  onScrubStart: _scrubStart,
-                  onScrubEnd: _scrubEnd,
+                  tool: _tool,
+                  onTool: (e) {
+                    c.select(null);
+                    setState(() => _tool = e);
+                  },
+                  newMarkerColor: Color(mk.color),
+                  newMarkerThickness: mk.thickness,
+                  video: v,
+                  onRecordVoice: _recordVoice,
+                  advanced: _advanced,
+                  onAdvanced: _setAdvanced,
+                  onExport: _openExport,
+                  collapsed: _toolsHidden,
+                  onToggleCollapsed: () => _setToolsHidden(!_toolsHidden),
                 ),
-              ),
-              const Divider(),
-              EditorTools(
-                controller: c,
-                tool: _tool,
-                onTool: (e) {
-                  c.select(null);
-                  setState(() => _tool = e);
-                },
-                newMarkerColor: Color(mk.color),
-                newMarkerThickness: mk.thickness,
-                video: v,
-                onRecordVoice: _recordVoice,
-                advanced: _advanced,
-                onAdvanced: _setAdvanced,
-                onExport: _openExport,
-                collapsed: _toolsHidden,
-                onToggleCollapsed: () => _setToolsHidden(!_toolsHidden),
-              ),
-            ],
+              ];
+              // A phone on its side: the picture on the left, everything else on the right (scrolling
+              // if it must). A short screen standing up (Z Flip cover screen): the picture keeps a
+              // share of the height and the rest scrolls below it. Else the usual column.
+              if (wide) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: preview),
+                    SizedBox(
+                      width: sideW,
+                      child: SingleChildScrollView(
+                        child: Column(children: controls),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              if (box.maxHeight < 560) {
+                return Column(
+                  children: [
+                    SizedBox(height: box.maxHeight * 0.4, child: preview),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(children: controls),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  Expanded(child: preview),
+                  ...controls,
+                ],
+              );
+            },
           ),
         ),
       ),
