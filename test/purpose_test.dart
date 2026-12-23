@@ -202,6 +202,27 @@ void main() {
       expect(s.getInt('rec.audio', -1), AudioMode.system.index);
     });
 
+    // Audit 22/12 UI #18: TalkBack read the box and its words as two things ("checkbox, checked" with no
+    // name). One node now: the name, checked or not, and a tap.
+    testWidgets('a tick is one node for TalkBack: name and checked state', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, {'purpose': Purpose.tutorial.index});
+      final mic = find.bySemanticsIdentifier('quick_mic');
+      await tester.ensureVisible(mic);
+      expect(
+        tester.getSemantics(mic),
+        isSemantics(
+          label: 'Micro',
+          hasCheckedState: true,
+          isChecked: true,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
     testWidgets('tap marks: automatic, by hand, or none', (tester) async {
       final c = await open(tester, {'purpose': Purpose.tutorial.index});
       await tapId(tester, 'quick_marks_live');

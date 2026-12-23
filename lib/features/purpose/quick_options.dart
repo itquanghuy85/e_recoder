@@ -391,24 +391,28 @@ class _Bits {
     ),
   );
 
+  // One node for TalkBack (and Maestro): the words, checked or not, and a tap. The box and its words
+  // were read as two things, the box without a name (audit 22/12 UI #18).
   Widget tick(String id, String label, bool value, ValueChanged<bool> on) =>
-      Semantics(
-        identifier: id,
-        child: InkWell(
-          key: ValueKey(id),
-          borderRadius: BorderRadius.circular(Radii.sm),
-          onTap: () => on(!value),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Checkbox(
-                value: value,
-                visualDensity: VisualDensity.compact,
-                onChanged: (v) => on(v ?? false),
-              ),
-              Flexible(child: Text(label, style: _tt.bodyMedium)),
-              const SizedBox(width: Space.sm),
-            ],
+      MergeSemantics(
+        child: Semantics(
+          identifier: id,
+          child: InkWell(
+            key: ValueKey(id),
+            borderRadius: BorderRadius.circular(Radii.sm),
+            onTap: () => on(!value),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Checkbox(
+                  value: value,
+                  visualDensity: VisualDensity.compact,
+                  onChanged: (v) => on(v ?? false),
+                ),
+                Flexible(child: Text(label, style: _tt.bodyMedium)),
+                const SizedBox(width: Space.sm),
+              ],
+            ),
           ),
         ),
       );
