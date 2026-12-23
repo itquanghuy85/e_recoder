@@ -1063,11 +1063,12 @@ class EditorController extends ChangeNotifier {
   void updateMarker(MarkerItem m, {bool record = true}) =>
       _apply(_project.upsertMarker(m), record: record, action: EditAction.markers);
 
-  void addText() {
+  /// [text]: the words a new text starts with, in the app language (the screen passes it).
+  void addText({String text = 'Văn bản'}) {
     final s = sourceMs;
     final item = TextItem(
       id: _newId('t'),
-      text: 'Văn bản',
+      text: text,
       startMs: s,
       endMs: (s + 3000).clamp(0, _project.durationMs),
     );
@@ -1310,7 +1311,7 @@ class EditorController extends ChangeNotifier {
 
   /// Adds a cue at the playhead (3 s by default) to [on], or to the current caption item.
   /// Creates a caption item when there is none.
-  void addCue({CaptionCue? cue, TextItem? on}) {
+  void addCue({CaptionCue? cue, TextItem? on, String text = 'Câu mới'}) {
     final item = on ?? captionItem ?? _newCaptionItem();
     final dur = _project.durationMs;
     final start = sourceMs.clamp(0, dur <= 0 ? 0 : dur - 1);
@@ -1319,7 +1320,7 @@ class EditorController extends ChangeNotifier {
     final added =
         cue ??
         CaptionCue(
-          text: 'Câu mới',
+          text: text,
           startMs: from,
           endMs: to <= from ? from + 1 : to,
         );
@@ -1541,7 +1542,8 @@ class EditorController extends ChangeNotifier {
     return Offset(r.left + u * r.width, r.top + v * r.height);
   }
 
-  void addShape(ShapeKind kind) {
+  /// [bubbleText]: the words a new speech bubble starts with, in the app language.
+  void addShape(ShapeKind kind, {String bubbleText = 'Nhấn vào đây'}) {
     final s = sourceMs;
     var x = 0.5, y = 0.5, tailX = -0.15, tailY = 0.18;
     if (kind == ShapeKind.bubble) {
@@ -1572,7 +1574,7 @@ class EditorController extends ChangeNotifier {
           : kind == ShapeKind.line || kind == ShapeKind.arrow
           ? 0.12
           : 0.18,
-      text: kind == ShapeKind.bubble ? 'Nhấn vào đây' : '',
+      text: kind == ShapeKind.bubble ? bubbleText : '',
       startMs: s,
       endMs: _life(3000) <= s + 300 ? (s + 3000) : _life(3000),
     );

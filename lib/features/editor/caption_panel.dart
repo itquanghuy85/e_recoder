@@ -193,7 +193,7 @@ class _CaptionPanelState extends State<CaptionPanel> {
                   Semantics(
                     identifier: 'caption_add',
                     child: FilledButton.tonal(
-                      onPressed: () => c.addCue(),
+                      onPressed: () => c.addCue(text: t.captionDefault),
                       child: Text(t.captionPanelAdd),
                     ),
                   ),

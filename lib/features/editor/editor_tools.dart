@@ -1245,7 +1245,7 @@ class _TextPanelState extends State<_TextPanel> {
           Semantics(
             identifier: 'add_text',
             child: FilledButton.tonalIcon(
-              onPressed: c.addText,
+              onPressed: () => c.addText(text: t.textDefault),
               icon: const Icon(Icons.add),
               label: Text(t.textAdd),
             ),

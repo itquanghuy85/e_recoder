@@ -803,6 +803,15 @@ class AppL10nVi extends AppL10n {
   String get textAdd => 'Thêm chữ';
 
   @override
+  String get textDefault => 'Văn bản';
+
+  @override
+  String get captionDefault => 'Câu mới';
+
+  @override
+  String get bubbleDefault => 'Nhấn vào đây';
+
+  @override
   String get textHint =>
       'Chữ nằm trên video và không bị phóng to theo hiệu ứng phóng.';
 

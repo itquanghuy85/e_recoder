@@ -821,7 +821,8 @@ class _OverlayPanelState extends State<OverlayPanel> {
                 child: ActionChip(
                   avatar: Icon(shapeIcon(k), size: 18),
                   label: Text(shapeLabel(t, k)),
-                  onPressed: () => c.addShape(k),
+                  onPressed: () =>
+                      c.addShape(k, bubbleText: t.bubbleDefault),
                 ),
               ),
           ],

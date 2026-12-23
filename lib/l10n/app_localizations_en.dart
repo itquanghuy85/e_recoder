@@ -805,6 +805,15 @@ class AppL10nEn extends AppL10n {
   String get textAdd => 'Add text';
 
   @override
+  String get textDefault => 'Text';
+
+  @override
+  String get captionDefault => 'New line';
+
+  @override
+  String get bubbleDefault => 'Tap here';
+
+  @override
   String get textHint =>
       'Text sits on top of the video and is not enlarged by the zoom effect.';
 

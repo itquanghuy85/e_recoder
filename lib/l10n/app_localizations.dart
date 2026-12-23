@@ -1537,6 +1537,24 @@ abstract class AppL10n {
   /// **'Thêm chữ'**
   String get textAdd;
 
+  /// No description provided for @textDefault.
+  ///
+  /// In vi, this message translates to:
+  /// **'Văn bản'**
+  String get textDefault;
+
+  /// No description provided for @captionDefault.
+  ///
+  /// In vi, this message translates to:
+  /// **'Câu mới'**
+  String get captionDefault;
+
+  /// No description provided for @bubbleDefault.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhấn vào đây'**
+  String get bubbleDefault;
+
   /// No description provided for @textHint.
   ///
   /// In vi, this message translates to:
