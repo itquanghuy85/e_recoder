@@ -2,7 +2,6 @@
 
 import android.content.Context
 import android.content.Intent
-import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
@@ -491,12 +490,7 @@ class MainActivity : FlutterActivity() {
         RecorderBus.pendingConfig = cfg
         pendingStart = result
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val intent = if (Build.VERSION.SDK_INT >= 34) {
-            mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-        } else {
-            mpm.createScreenCaptureIntent()
-        }
-        startActivityForResult(intent, REQ_PROJECTION)
+        startActivityForResult(screenCaptureIntent(mpm), REQ_PROJECTION)
     }
 
     private fun sendToService(action: String) {
@@ -563,3 +557,12 @@ class MainActivity : FlutterActivity() {
         const val REQ_PICK_EDIT = 4244
     }
 }
+
+/**
+ * The consent screen for screen capture. From Android 14 it lets the person share one app or the whole
+ * screen (owner's choice 23/12/2026; audit 22/12 security #7: forcing the whole screen with
+ * createConfigForDefaultDisplay took the more private choice away). With one app shared the video
+ * shows only that app; the bar, the countdown and notifications are not in it.
+ */
+internal fun screenCaptureIntent(mpm: MediaProjectionManager): android.content.Intent =
+    mpm.createScreenCaptureIntent()

@@ -32,7 +32,16 @@ tags:
           commands:
             - tapOn: "Cho phép"
       - extendedWaitUntil:
-          visible: "Bắt đầu ngay|Chia sẻ màn hình|Bắt đầu"
+          visible: "Bắt đầu ngay|Chia sẻ màn hình|Bắt đầu|Tiếp theo"
           timeout: 8000
-# AOSP says "Bắt đầu ngay"; Samsung One UI (Android 14+) says "Chia sẻ màn hình" (default: whole screen).
+# Android 14+ lets the person share one app or the whole screen (since 23/12/2026 the app no longer
+# forces the whole screen). The flows record the whole screen: pick it when the choice is offered.
+# NOT VERIFIED on the S25 Ultra yet: the wording of the choice is a guess (AOSP / One UI, Vietnamese).
+- runFlow:
+    when:
+      visible: "Một ứng dụng|Chia sẻ một ứng dụng|Ghi một ứng dụng"
+    commands:
+      - tapOn: "Một ứng dụng|Chia sẻ một ứng dụng|Ghi một ứng dụng"
+      - tapOn: "Toàn bộ màn hình|Chia sẻ toàn bộ màn hình|Toàn màn hình|Ghi toàn bộ màn hình"
+# AOSP says "Bắt đầu ngay"; Samsung One UI (Android 14+) says "Chia sẻ màn hình".
 - tapOn: "Bắt đầu ngay|Chia sẻ màn hình|Bắt đầu"

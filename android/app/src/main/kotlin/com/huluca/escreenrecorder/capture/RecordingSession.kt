@@ -128,6 +128,12 @@ class RecordingSession(
             override fun onStop() {
                 if (!stopping) onFatal("projection_stopped")
             }
+
+            // One app shared (Android 14+): while it is not on screen the video holds its last frame.
+            // Logged, so a "frozen" video can be explained from the diagnostics.
+            override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
+                com.huluca.escreenrecorder.DiagLog.log("rec", "captured content visible=$isVisible")
+            }
         }, Handler(Looper.getMainLooper()))
         display = projection.createVirtualDisplay(
             "esr", cfg.width, cfg.height, cfg.dpi,
