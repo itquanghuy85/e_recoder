@@ -89,6 +89,14 @@ class EditorController extends ChangeNotifier {
   /// Playhead on the OUTPUT timeline (the edited video), in ms.
   int _outMs = 0;
   int get outMs => _outMs;
+
+  /// Ticks with the playhead while playing. Playback moves the playhead ~25 times a second; telling
+  /// every listener of the controller each time rebuilt the whole editor, so only the widgets that show
+  /// the playhead (stage, timeline, clock, extra players) listen to this as well, via [withPlayhead].
+  final ValueNotifier<int> playhead = ValueNotifier<int>(0);
+
+  /// The controller and the playhead together.
+  late final Listenable withPlayhead = Listenable.merge([this, playhead]);
   int get sourceMs => _project.outToSource(_outMs);
 
   bool playing = false;
@@ -538,9 +546,12 @@ class EditorController extends ChangeNotifier {
   /// Called by [PlaybackDriver] with the output time while playing (no re-seek of the player).
   void setOutFromPlayer(int out) {
     _outMs = out.clamp(0, _project.outDurationMs);
+    final before = selectedSegment;
     final i = _project.segmentAtOut(_outMs);
     if (i >= 0 && !multiSelect) selectedSegment = i;
-    notifyListeners();
+    playhead.value = _outMs;
+    // Crossing into another clip changes what the tools show: then everyone hears about it.
+    if (selectedSegment != before) notifyListeners();
   }
 
   /// One video frame at 30 fps, for frame-accurate stepping.
@@ -1781,6 +1792,35 @@ class EditorController extends ChangeNotifier {
     return true;
   }
 
+  /// Most pictures kept per cache. Every keystroke in a text, or step of a colour/size slider, makes a
+  /// new key; without a bound the PNGs of a long session pile up in memory.
+  static const imageCacheMax = 48;
+
+  /// [map]'s entry for [key], building it on a miss; the oldest-used entry goes when over the bound.
+  /// A failed build is dropped so the next call tries again.
+  @visibleForTesting
+  static Future<V> cachedRender<K, V>(
+    Map<K, Future<V>> map,
+    K key,
+    Future<V> Function() build,
+  ) {
+    var f = map.remove(key);
+    if (f == null) {
+      final built = f = build();
+      built.then<void>(
+        (_) {},
+        onError: (Object _) {
+          if (identical(map[key], built)) map.remove(key);
+        },
+      );
+    }
+    map[key] = f;
+    while (map.length > imageCacheMax) {
+      map.remove(map.keys.first);
+    }
+    return f;
+  }
+
   // ---- overlay images rendered natively (shapes) ----------------------------------------------
 
   final Map<String, Future<RenderedImage>> _shapeImages = {};
@@ -1788,7 +1828,7 @@ class EditorController extends ChangeNotifier {
   Future<RenderedImage> shapeImage(ShapeItem s) {
     final o = outFrameSize;
     final key = '${s.lookKey}|${o.width}x${o.height}';
-    return _shapeImages.putIfAbsent(key, () async {
+    return cachedRender(_shapeImages, key, () async {
       final r = await native.renderShape(
         s.toNative(),
         o.width.round(),
@@ -1808,7 +1848,7 @@ class EditorController extends ChangeNotifier {
   Future<RenderedImage> markerImage(MarkerSpec spec, [int phase = 0]) {
     // Geometry does not change the bitmap's look but does change its size, so key on all of it;
     // [phase] picks one step of the water loop (see MarkerTiming.phaseIndex).
-    return _markerImages.putIfAbsent((spec, phase), () async {
+    return cachedRender(_markerImages, (spec, phase), () async {
       final pic = _project.pictureDims;
       final r = await native.renderMarker(
         spec,
@@ -1824,7 +1864,7 @@ class EditorController extends ChangeNotifier {
     // Text lives in the OUTPUT frame, so its size follows the output width (crop and aspect included).
     final o = outFrameSize;
     final key = '${t.lookKey}|${o.width}';
-    return _textImages.putIfAbsent(key, () async {
+    return cachedRender(_textImages, key, () async {
       final r = await native.renderText(t.toNative(), o.width.round());
       return RenderedImage(r.png, r.w.toDouble(), r.h.toDouble());
     });
@@ -1876,7 +1916,7 @@ class EditorController extends ChangeNotifier {
 
   Future<RenderedImage> coverImage(CoverItem c) {
     final key = '${c.x1 - c.x0}|${c.y1 - c.y0}|${c.color.toARGB32()}';
-    return _coverImages.putIfAbsent(key, () async {
+    return cachedRender(_coverImages, key, () async {
       final pic = _project.pictureDims;
       final r = await native.renderCover(c.toNative(), pic.w, pic.h);
       return RenderedImage(r.png, r.w.toDouble(), r.h.toDouble());
@@ -1978,6 +2018,7 @@ class EditorController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    playhead.dispose();
     // A voice-over still recording must not outlive the screen.
     if (recordingVoice) unawaited(native.stopVoice());
     // Captions still being made for this video stop with it, so they can never land in the next one.

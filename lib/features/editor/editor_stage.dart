@@ -779,7 +779,11 @@ class _EditorStageState extends State<EditorStage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
-      listenable: Listenable.merge([c, widget.video, ?widget.repaint]),
+      listenable: Listenable.merge([
+        c.withPlayhead,
+        widget.video,
+        ?widget.repaint,
+      ]),
       builder: (context, _) {
         final p = c.project;
         final o = p.outDims;
@@ -1031,7 +1035,12 @@ class _EditorStageState extends State<EditorStage> {
     final cw = im.widthFrac * g.w;
     final ch = cw / im.aspect;
     return _placed(
-      Image.file(File(im.path), fit: BoxFit.fill, gaplessPlayback: true),
+      Image.file(
+        File(im.path),
+        fit: BoxFit.fill,
+        gaplessPlayback: true,
+        cacheWidth: _decodeWidth(cw),
+      ),
       cw,
       ch,
       st,
@@ -1146,8 +1155,21 @@ class _EditorStageState extends State<EditorStage> {
         ? (v != null && v.value.isInitialized
               ? VideoPlayer(v)
               : const ColoredBox(color: Colors.black54))
-        : Image.file(File(pip.path), fit: BoxFit.fill, gaplessPlayback: true);
+        : Image.file(
+            File(pip.path),
+            fit: BoxFit.fill,
+            gaplessPlayback: true,
+            cacheWidth: _decodeWidth(cw),
+          );
     return _placed(child, cw, ch, st, 0, g);
+  }
+
+  /// Decode width for a picture shown [w] logical px wide. A 12 MP photo decoded at full size is ~48 MB;
+  /// the preview never needs more than its on-screen pixels. Rounded up to 256 px steps so resizing
+  /// with a pinch does not decode the file again on every frame.
+  int _decodeWidth(double w) {
+    final px = w * MediaQuery.devicePixelRatioOf(context);
+    return ((px / 256).ceil() * 256).clamp(256, 2048);
   }
 
   List<Widget> _marker(MarkerItem m, int t, double w, double h, double k) {

@@ -111,7 +111,7 @@ class _FullscreenPageState extends State<_FullscreenPage> {
               right: 0,
               bottom: 0,
               child: ListenableBuilder(
-                listenable: c,
+                listenable: c.withPlayhead,
                 builder: (context, _) {
                   final total = c.project.outDurationMs;
                   return Container(

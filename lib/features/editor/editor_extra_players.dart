@@ -12,7 +12,7 @@ import 'editor_controller.dart';
 /// playback driver; the main video player is not involved.
 class ExtraPlayers extends ChangeNotifier {
   ExtraPlayers(this.c) {
-    c.addListener(_onController);
+    c.withPlayhead.addListener(_onController);
     _onController();
   }
 
@@ -191,7 +191,7 @@ class ExtraPlayers extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    c.removeListener(_onController);
+    c.withPlayhead.removeListener(_onController);
     for (final v in [..._audio.values, ...pips.values]) {
       unawaited(v.dispose());
     }

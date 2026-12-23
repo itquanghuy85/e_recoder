@@ -613,7 +613,7 @@ class EditorTimelineState extends State<EditorTimeline> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
-      listenable: c,
+      listenable: c.withPlayhead,
       builder: (context, _) {
         final rows = _rows(c.project).length;
         final height =

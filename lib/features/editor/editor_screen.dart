@@ -767,7 +767,7 @@ class _Transport extends StatelessWidget {
     final t = AppL10n.of(context);
     final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
-      listenable: controller,
+      listenable: controller.withPlayhead,
       builder: (context, _) {
         final c = controller;
         return Padding(
