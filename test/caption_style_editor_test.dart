@@ -130,12 +130,14 @@ void main() {
     });
 
     testWidgets('the panel button reads the picked file', (tester) async {
-      final file = File('${Directory.systemTemp.path}/cap_test.srt')
+      // A file of its own: tests running side by side must not share (or delete) it.
+      final dir = Directory.systemTemp.createTempSync('cap_test');
+      final file = File('${dir.path}/cap_test.srt')
         ..writeAsStringSync(
           '1\n00:00:01,000 --> 00:00:02,500\nXin chao\n\n'
           '2\n00:00:03,000 --> 00:00:04,000\nTam biet\n',
         );
-      addTearDown(() => file.deleteSync());
+      addTearDown(() => dir.deleteSync(recursive: true));
       final fake = c.native as FakeRecorder;
       fake.nextPick = PickedMedia(
         path: file.path,
@@ -149,7 +151,12 @@ void main() {
       // The tap starts real file IO, so it runs outside the fake clock.
       await tester.runAsync(() async {
         await tester.tap(find.text('Nhập phụ đề (.srt)'));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+        // Wait for the cues themselves (up to 5 s), not a fixed time a slow disk can miss.
+        for (var i = 0; i < 250; i++) {
+          final got = c.captionItem?.cues?.map((e) => e.text) ?? const [];
+          if (got.contains('Xin chao') && got.contains('Tam biet')) break;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
       });
       await tester.pump();
       expect(
