@@ -7,6 +7,17 @@ import '../../theme/app_theme.dart';
 import '../../theme/app_tokens.dart';
 import 'video_thumb.dart';
 
+/// Where a file in the library came from, read from the name the app gave it.
+enum MediaKind { recording, edited, joined, other }
+
+MediaKind mediaKindOf(String name) {
+  final n = name.toUpperCase();
+  if (n.startsWith('ESR_EDIT')) return MediaKind.edited;
+  if (n.startsWith('ESR_JOIN')) return MediaKind.joined;
+  if (RegExp(r'^ESR_\d').hasMatch(n)) return MediaKind.recording;
+  return MediaKind.other;
+}
+
 /// One recording row: thumbnail, name + meta, right-aligned tabular duration.
 /// In selection mode [selectionNumber] shows the pick order (null = not picked).
 class MediaTile extends StatelessWidget {
@@ -85,10 +96,20 @@ class MediaTile extends StatelessWidget {
                   ),
                   const SizedBox(height: Space.xs),
                   Text(
-                    t.videoMeta(
-                      formatDate(entry.dateAdded),
-                      formatBytes(entry.size),
-                    ),
+                    // The kind first: the file names alone (ESR_edit_...) did not tell a recording
+                    // from what was made of it.
+                    [
+                      switch (mediaKindOf(entry.name)) {
+                        MediaKind.recording => t.mediaKindRecording,
+                        MediaKind.edited => t.mediaKindEdited,
+                        MediaKind.joined => t.mediaKindJoined,
+                        MediaKind.other => null,
+                      },
+                      t.videoMeta(
+                        formatDate(entry.dateAdded),
+                        formatBytes(entry.size),
+                      ),
+                    ].nonNulls.join(' · '),
                     style: tt.bodySmall?.copyWith(color: c.onSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

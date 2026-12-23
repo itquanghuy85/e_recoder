@@ -114,6 +114,9 @@
   "needsPermission": "Video này do bản cài trước tạo nên hệ thống không cho sửa. Hãy xoá bằng ứng dụng Thư viện của máy.",
   "genericError": "Không thực hiện được. Hãy thử lại.",
   "videoMeta": "{date} · {size}",
+  "mediaKindRecording": "Bản quay",
+  "mediaKindEdited": "Đã sửa",
+  "mediaKindJoined": "Đã ghép",
   "@videoMeta": {
     "placeholders": {
       "date": {

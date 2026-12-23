@@ -253,6 +253,15 @@ class AppL10nEn extends AppL10n {
   }
 
   @override
+  String get mediaKindRecording => 'Recording';
+
+  @override
+  String get mediaKindEdited => 'Edited';
+
+  @override
+  String get mediaKindJoined => 'Joined';
+
+  @override
   String get playerError => 'This video cannot be played.';
 
   @override

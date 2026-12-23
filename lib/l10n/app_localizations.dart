@@ -535,6 +535,24 @@ abstract class AppL10n {
   /// **'{date} · {size}'**
   String videoMeta(String date, String size);
 
+  /// No description provided for @mediaKindRecording.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản quay'**
+  String get mediaKindRecording;
+
+  /// No description provided for @mediaKindEdited.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã sửa'**
+  String get mediaKindEdited;
+
+  /// No description provided for @mediaKindJoined.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã ghép'**
+  String get mediaKindJoined;
+
   /// No description provided for @playerError.
   ///
   /// In vi, this message translates to:

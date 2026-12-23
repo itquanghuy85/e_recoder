@@ -253,6 +253,15 @@ class AppL10nVi extends AppL10n {
   }
 
   @override
+  String get mediaKindRecording => 'Bản quay';
+
+  @override
+  String get mediaKindEdited => 'Đã sửa';
+
+  @override
+  String get mediaKindJoined => 'Đã ghép';
+
+  @override
   String get playerError => 'Không phát được video này.';
 
   @override
