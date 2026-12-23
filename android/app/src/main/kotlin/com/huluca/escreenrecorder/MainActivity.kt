@@ -149,6 +149,11 @@ class MainActivity : FlutterActivity() {
             }
             "requestOverlay" -> {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                // ColorOS (Oppo, Realme, OnePlus) ignores the package and opens the list of every app:
+                // say what to look for, or people do not know which entry to open.
+                if (DeviceQuirks.opensAppList(Build.MANUFACTURER)) {
+                    android.widget.Toast.makeText(this, R.string.overlay_find_app, android.widget.Toast.LENGTH_LONG).show()
+                }
                 result.success(null)
             }
             "displayInfo" -> {

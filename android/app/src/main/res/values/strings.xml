@@ -12,6 +12,7 @@
     <string name="notif_title_countdown">Sắp quay</string>
     <string name="notif_action_pause">Tạm dừng</string>
     <string name="notif_action_resume">Tiếp tục</string>
+    <string name="overlay_find_app">Tìm và chạm vào \"E Screen Recorder\" trong danh sách, rồi bật cho phép.</string>
     <string name="notif_action_stop">Dừng</string>
     <string name="bar_pause">Tạm dừng</string>
     <string name="bar_resume">Tiếp tục</string>

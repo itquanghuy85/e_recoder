@@ -12,6 +12,7 @@
     <string name="notif_title_countdown">Starting soon</string>
     <string name="notif_action_pause">Pause</string>
     <string name="notif_action_resume">Resume</string>
+    <string name="overlay_find_app">Find and tap \"E Screen Recorder\" in the list, then turn it on.</string>
     <string name="notif_action_stop">Stop</string>
     <string name="bar_pause">Pause</string>
     <string name="bar_resume">Resume</string>
