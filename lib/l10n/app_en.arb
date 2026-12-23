@@ -79,6 +79,8 @@
   "playerError": "This video cannot be played.",
   "playVideo": "Play",
   "pauseVideo": "Pause playback",
+  "videoPosition": "Position in the video",
+  "stageZoomReset": "Zoomed to {pct}%. Tap to fit",
   "settingsMarkers": "Markers",
   "settingsMarkersSub": "Markers shown before a tap, how you mark while recording, and automatic editing afterwards",
   "settingsMarkersHint": "The marker appears in the video before you tap, so viewers know where the tap will land.",

@@ -271,6 +271,14 @@ class AppL10nVi extends AppL10n {
   String get pauseVideo => 'Dừng phát';
 
   @override
+  String get videoPosition => 'Vị trí trong video';
+
+  @override
+  String stageZoomReset(int pct) {
+    return 'Đang phóng $pct%. Chạm để về vừa khung';
+  }
+
+  @override
   String get settingsMarkers => 'Dấu đánh dấu';
 
   @override

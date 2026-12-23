@@ -271,6 +271,14 @@ class AppL10nEn extends AppL10n {
   String get pauseVideo => 'Pause playback';
 
   @override
+  String get videoPosition => 'Position in the video';
+
+  @override
+  String stageZoomReset(int pct) {
+    return 'Zoomed to $pct%. Tap to fit';
+  }
+
+  @override
   String get settingsMarkers => 'Markers';
 
   @override

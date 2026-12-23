@@ -571,6 +571,18 @@ abstract class AppL10n {
   /// **'Dừng phát'**
   String get pauseVideo;
 
+  /// No description provided for @videoPosition.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vị trí trong video'**
+  String get videoPosition;
+
+  /// No description provided for @stageZoomReset.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang phóng {pct}%. Chạm để về vừa khung'**
+  String stageZoomReset(int pct);
+
   /// No description provided for @settingsMarkers.
   ///
   /// In vi, this message translates to:

@@ -3,6 +3,7 @@ import 'package:e_screen_recorder/features/editor/editor_controller.dart';
 import 'package:e_screen_recorder/features/editor/editor_math.dart';
 import 'package:e_screen_recorder/features/editor/editor_stage.dart';
 import 'package:e_screen_recorder/features/editor/project_store.dart';
+import 'package:e_screen_recorder/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player/video_player.dart';
@@ -105,6 +106,9 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('vi'),
+          supportedLocales: AppL10n.supportedLocales,
+          localizationsDelegates: AppL10n.localizationsDelegates,
           home: Scaffold(
             body: Center(
               child: SizedBox(

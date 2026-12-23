@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../marker/marker_preview.dart' show CuePainter;
 import '../marker/marker_spec.dart';
 import '../marker/marker_sprite.dart';
@@ -1431,10 +1432,12 @@ class _ZoomBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    // Says what a tap does, and a 48 dp target (audit 22/12 UI #19: "150%" only, 36 dp high).
     return Semantics(
       identifier: 'stage_zoom_reset',
       button: true,
-      label: '${(scale * 100).toStringAsFixed(0)}%',
+      label: AppL10n.of(context).stageZoomReset((scale * 100).round()),
+      excludeSemantics: true,
       child: Material(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.92),
         shape: const StadiumBorder(),
@@ -1442,7 +1445,7 @@ class _ZoomBadge extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onReset,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 36, minWidth: 44),
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(

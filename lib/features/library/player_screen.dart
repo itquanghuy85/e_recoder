@@ -126,12 +126,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     ),
                   ),
                   Expanded(
-                    child: Slider(
-                      value: pos.toDouble(),
-                      max: (total == 0 ? 1 : total).toDouble(),
-                      onChanged: v.isInitialized
-                          ? (x) => _c.seekTo(Duration(milliseconds: x.round()))
-                          : null,
+                    child: Semantics(
+                      label: t.videoPosition,
+                      child: Slider(
+                        value: pos.toDouble(),
+                        max: (total == 0 ? 1 : total).toDouble(),
+                        semanticFormatterCallback: (x) =>
+                            formatClock(x.round()),
+                        onChanged: v.isInitialized
+                            ? (x) =>
+                                  _c.seekTo(Duration(milliseconds: x.round()))
+                            : null,
+                      ),
                     ),
                   ),
                   Text(

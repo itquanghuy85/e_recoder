@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/formatters.dart';
 import '../../core/native_recorder.dart';
 import '../../core/video_source.dart';
 import '../../l10n/app_localizations.dart';
@@ -281,6 +282,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                 child: Semantics(
                   identifier: 'result_preview',
                   button: true,
+                  // A name for TalkBack (audit 22/12 UI #19).
+                  label: ctl.playing ? t.pauseVideo : t.playVideo,
                   child: GestureDetector(
                     key: const ValueKey('result_preview'),
                     behavior: HitTestBehavior.opaque,
@@ -300,16 +303,20 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
             ],
           ),
         ),
-        Slider(
-          key: const ValueKey('result_seek'),
-          value: ctl.outMs.clamp(0, total).toDouble(),
-          max: total.clamp(1, 1 << 30).toDouble(),
-          onChanged: busy
-              ? null
-              : (x) async {
-                  await _driver?.pause();
-                  ctl.seekOut(x.round());
-                },
+        Semantics(
+          label: t.videoPosition,
+          child: Slider(
+            key: const ValueKey('result_seek'),
+            value: ctl.outMs.clamp(0, total).toDouble(),
+            max: total.clamp(1, 1 << 30).toDouble(),
+            semanticFormatterCallback: (x) => formatClock(x.round()),
+            onChanged: busy
+                ? null
+                : (x) async {
+                    await _driver?.pause();
+                    ctl.seekOut(x.round());
+                  },
+          ),
         ),
       ],
     );
