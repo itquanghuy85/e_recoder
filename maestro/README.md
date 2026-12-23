@@ -194,7 +194,6 @@ maestro/
 ├── *.yaml                    # Tất cả file test nghiệm thu
 ├── helpers/                  # Flow dùng chung giữa các test
 ├── artifacts/                # Ảnh chụp màn hình (gitignored)
-└── maestro-mobile.zip        # Bản cài Maestro (không dùng trực tiếp)
 ```
 
 ## Liên quan
