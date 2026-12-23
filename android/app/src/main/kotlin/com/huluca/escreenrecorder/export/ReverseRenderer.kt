@@ -82,25 +82,40 @@ class ReverseRenderer(private val ctx: Context) {
     /** Step 2: read [intra] backwards and encode it. Runs on a worker thread. */
     private fun reverseFile(intra: File, out: File, lengthMs: Long, progress: (Float) -> Unit) {
         val mmr = MediaMetadataRetriever()
-        mmr.setDataSource(intra.absolutePath)
-        val durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: lengthMs
-        val frames = maxOf(2, (minOf(durationMs, lengthMs + 200) * FPS / 1000).toInt())
-        val first = mmr.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST) ?: throw IllegalStateException("empty clip")
-        val w = even(first.width)
-        val h = even(first.height)
-        first.recycle()
+        val frames: Int
+        val w: Int
+        val h: Int
+        val enc: MediaCodec
+        val muxer: MediaMuxer
+        var made: MediaCodec? = null
+        // Setting up can fail (unreadable copy, no encoder, no room for the output): what was opened so
+        // far is released before the error goes on (audit 22/12 native #12).
+        try {
+            mmr.setDataSource(intra.absolutePath)
+            val durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: lengthMs
+            frames = maxOf(2, (minOf(durationMs, lengthMs + 200) * FPS / 1000).toInt())
+            val first = mmr.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST) ?: throw IllegalStateException("empty clip")
+            w = even(first.width)
+            h = even(first.height)
+            first.recycle()
 
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            setInteger(MediaFormat.KEY_BIT_RATE, (w.toLong() * h * FPS * 0.15).toInt().coerceIn(1_500_000, 20_000_000))
-            setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+                setInteger(MediaFormat.KEY_BIT_RATE, (w.toLong() * h * FPS * 0.15).toInt().coerceIn(1_500_000, 20_000_000))
+                setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            }
+            made = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            made.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            made.start()
+            out.delete()
+            muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            enc = made
+        } catch (e: Throwable) {
+            made?.let { try { it.stop() } catch (_: Exception) {}; it.release() }
+            mmr.release()
+            throw e
         }
-        val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        enc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        enc.start()
-        out.delete()
-        val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var track = -1
         var muxing = false
         val info = MediaCodec.BufferInfo()

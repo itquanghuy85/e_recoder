@@ -169,8 +169,9 @@ object GifEncoder {
      */
     fun encode(mp4: File, out: File, width: Int, fps: Int, maxFrames: Int, progress: (Float) -> Unit, cancelled: () -> Boolean) {
         val r = MediaMetadataRetriever()
-        r.setDataSource(mp4.absolutePath)
         try {
+            // Inside the try: a file that cannot be read still releases the retriever (audit native #12).
+            r.setDataSource(mp4.absolutePath)
             val durationUs = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0L) * 1000
             val srcW = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)!!.toInt()
             val srcH = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)!!.toInt()

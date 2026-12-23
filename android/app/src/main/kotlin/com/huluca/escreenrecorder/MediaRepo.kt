@@ -192,9 +192,13 @@ object MediaRepo {
         // Fallback for files MediaStore has not indexed a thumbnail for yet.
         try {
             val r = MediaMetadataRetriever()
-            r.setDataSource(ctx, uri)
-            val frame = r.getFrameAtTime(0)
-            r.release()
+            // Released also when the file cannot be read (audit 22/12 native #12).
+            val frame = try {
+                r.setDataSource(ctx, uri)
+                r.getFrameAtTime(0)
+            } finally {
+                r.release()
+            }
             frame?.let { f -> ByteArrayOutputStream().also { f.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray() }
         } catch (_: Exception) {
             null

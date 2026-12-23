@@ -30,13 +30,20 @@ class LumaDecoder(
     private val format: MediaFormat
 
     init {
-        ex.setDataSource(ctx, uri, null)
-        track = (0 until ex.trackCount).firstOrNull {
-            ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
-        } ?: throw IllegalStateException("no video track")
-        ex.selectTrack(track)
-        format = ex.getTrackFormat(track)
-        codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+        // A file that cannot be opened, has no picture or no decoder must not leave the extractor open
+        // (audit 22/12 native #12).
+        try {
+            ex.setDataSource(ctx, uri, null)
+            track = (0 until ex.trackCount).firstOrNull {
+                ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            } ?: throw IllegalStateException("no video track")
+            ex.selectTrack(track)
+            format = ex.getTrackFormat(track)
+            codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+        } catch (e: Throwable) {
+            ex.release()
+            throw e
+        }
         try {
             codec.configure(format, null, null, 0)
             codec.start()

@@ -20,7 +20,14 @@ tags:
     id: "cut_split"
 - tapOn:
     id: "tool_speed"
-- runFlow: helpers/scroll_panel.yaml
+# How far down "Reverse" sits depends on the screen and the system font: scroll until it shows.
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        id: "speed_reverse"
+    commands:
+      - runFlow: helpers/scroll_panel.yaml
 - tapOn:
     id: "speed_reverse"
 - takeScreenshot: artifacts/e3_reverse

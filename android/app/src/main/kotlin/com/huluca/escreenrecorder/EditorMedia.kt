@@ -296,8 +296,15 @@ class VoiceRecorder(private val ctx: Context) {
         r.setAudioSamplingRate(44100)
         r.setAudioEncodingBitRate(128_000)
         r.setOutputFile(f.absolutePath)
-        r.prepare()
-        r.start()
+        try {
+            r.prepare()
+            r.start()
+        } catch (e: Throwable) {
+            // Microphone busy or refused: give the recorder back and leave no empty file (audit native #12).
+            r.release()
+            f.delete()
+            throw e
+        }
         rec = r
         file = f
         startedAt = System.currentTimeMillis()
