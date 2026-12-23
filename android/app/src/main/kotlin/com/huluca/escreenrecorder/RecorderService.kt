@@ -64,7 +64,10 @@ class RecorderService : Service(), ControlBar.Listener {
             ACTION_START -> handleStart(intent)
             ACTION_PAUSE -> onPause()
             ACTION_RESUME -> onResume()
-            ACTION_STOP -> onStop()
+            ACTION_STOP -> {
+                stopFromNotification = intent.getBooleanExtra(EXTRA_FROM_NOTIFICATION, false)
+                onStop()
+            }
             ACTION_MARK -> arm()
         }
         return START_NOT_STICKY
@@ -228,6 +231,11 @@ class RecorderService : Service(), ControlBar.Listener {
      * Our app came back to the front while recording (to press Stop): the touches of the last moments
      * were the way back (the notification, the app switcher), not part of what is shown.
      */
+    private fun lastTouchMs(): Long = touches.maxOfOrNull { (it["tMs"] as? Long) ?: -1L } ?: -1L
+
+    /** The Stop came from the notification (the shade was pulled down over what is recorded). */
+    private var stopFromNotification = false
+
     private fun dropTrailingTouches() {
         val from = elapsedMs() - BACK_TO_APP_MS
         touches.removeAll { ((it["tMs"] as? Long) ?: 0L) > from }
@@ -329,11 +337,22 @@ class RecorderService : Service(), ControlBar.Listener {
         val cfg = config
         val savedMarks = ArrayList(marks)
         val savedTouches = ArrayList(touches)
-        val tailMs = if (appInFront) backInAppAtMs else -1L
+        val backInApp = if (appInFront) backInAppAtMs else -1L
+        val fromNotification = stopFromNotification
+        stopFromNotification = false
+        val stopAtMs = elapsedMs()
+        val lastTouch = lastTouchMs()
         Thread({
             val ok = try { s.stop() } catch (_: Exception) { false }
             val file = tempFile
             val durationMs = s.durationUs / 1000
+            // The video can end up to a second before the clock says (measured on an Oppo A55): cut from
+            // whichever end comes first, or the start of the shade pull stays in.
+            val tailMs = if (fromNotification) {
+                notificationStopTailMs(minOf(stopAtMs, durationMs), lastTouch, backInApp)
+            } else {
+                backInApp
+            }
             var saved: Map<String, Any?>? = null
             var errorCode: String? = null
             if (ok && file != null && file.length() > 0) {
@@ -498,6 +517,7 @@ class RecorderService : Service(), ControlBar.Listener {
         const val ACTION_RESUME = "esr.resume"
         const val ACTION_STOP = "esr.stop"
         const val ACTION_STOP_FROM_NOTIFICATION = "esr.stop_from_notification"
+        const val EXTRA_FROM_NOTIFICATION = "esr.from_notification"
         const val ACTION_MARK = "esr.mark"
         private const val ARM_TIMEOUT_MS = 8000L
         const val EXTRA_CODE = "code"
@@ -519,4 +539,23 @@ class RecorderService : Service(), ControlBar.Listener {
             if (front) running?.dropTrailingTouches() else running?.backInAppAtMs = -1L
         }
     }
+}
+
+/** How long pulling the notification shade down and finding Stop in it takes, before the stop arrives. */
+internal const val SHADE_PULL_MS = 4000L
+
+/** The answer to the last touch heard is kept this long, even when that eats into [SHADE_PULL_MS]. */
+internal const val KEEP_AFTER_TOUCH_MS = 1000L
+
+/**
+ * Where the automatic edit ends a recording stopped from the notification (audit experience #4): the shade
+ * lies above the touch watcher, so its pull is never heard; the last [SHADE_PULL_MS] before the stop are
+ * cut instead, but not the second after the last touch heard, and never later than the way back into
+ * the app ([backInAppMs], -1 when unknown).
+ */
+internal fun notificationStopTailMs(stopMs: Long, lastTouchMs: Long, backInAppMs: Long): Long {
+    var cut = stopMs - SHADE_PULL_MS
+    if (lastTouchMs >= 0) cut = maxOf(cut, lastTouchMs + KEEP_AFTER_TOUCH_MS)
+    cut = cut.coerceIn(0L, stopMs)
+    return if (backInAppMs >= 0) minOf(cut, backInAppMs) else cut
 }

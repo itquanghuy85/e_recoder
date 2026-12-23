@@ -44,7 +44,11 @@ class MainActivity : FlutterActivity() {
     private fun stopIfAsked(i: Intent?) {
         if (i?.action != RecorderService.ACTION_STOP_FROM_NOTIFICATION) return
         i.action = null
-        sendToService(RecorderService.ACTION_STOP)
+        startService(
+            Intent(this, RecorderService::class.java)
+                .setAction(RecorderService.ACTION_STOP)
+                .putExtra(RecorderService.EXTRA_FROM_NOTIFICATION, true),
+        )
     }
 
     override fun onResume() {
