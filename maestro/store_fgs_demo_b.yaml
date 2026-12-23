@@ -1,0 +1,19 @@
+appId: com.huluca.escreenrecorder
+name: Store - FGS demo part B (after Stop from the notification, export with progress in a notification)
+tags:
+  - store
+---
+# Play foreground-service demo video, driven by scripts/qa/fgs_demo.sh.
+# 4) Stop opens the app with the result.
+- extendedWaitUntil:
+    visible: "Quay xong rồi"
+    timeout: 40000
+- extendedWaitUntil:
+    visible: "NEVER_ON_SCREEN"
+    timeout: 2500
+    optional: true
+# 5) Export: progress with Cancel in the app and in a notification.
+# 720p forces a real re-encode, so the export progress and its notification are visible.
+- tapOn: "720p"
+- tapOn: "Xuất ngay"
+# The script pulls the shade down right away, to show the export's progress notification.

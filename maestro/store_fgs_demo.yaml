@@ -1,0 +1,28 @@
+appId: com.huluca.escreenrecorder
+name: Store - FGS demo, preparation (app on its home screen, settings reset, microphone on)
+tags:
+  - store
+---
+# Play foreground-service demo video, driven by scripts/qa/fgs_demo.sh: it captures the screen, and taps
+# the notification's Pause/Resume/Stop with adb (Maestro's taps on that card were unreliable on ColorOS).
+# A previous run may have left the app on its result screen.
+- launchApp:
+    appId: com.huluca.escreenrecorder
+    stopApp: false
+- repeat:
+    times: 3
+    while:
+      notVisible: 'Quay\sTab.*'
+    commands:
+      - pressKey: Back
+      - launchApp:
+          appId: com.huluca.escreenrecorder
+          stopApp: false
+      - extendedWaitUntil:
+          visible: 'Quay\sTab.*'
+          timeout: 3000
+          optional: true
+- runFlow: helpers/reset_rec_settings.yaml
+# The reset puts the tutorial mode back to its defaults, microphone on (the declaration covers
+# FOREGROUND_SERVICE_MICROPHONE too). The script checks the recording has sound.
+- assertVisible: "Micro"

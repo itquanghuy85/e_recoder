@@ -1,0 +1,28 @@
+appId: com.huluca.escreenrecorder
+name: Store - FGS demo part A (start a recording with mic, keep working in another app)
+tags:
+  - store
+---
+# Play foreground-service demo video, driven by scripts/qa/fgs_demo.sh: it captures the screen, and taps
+# the notification's Pause/Resume/Stop with adb (Maestro's taps on that card were unreliable on ColorOS).
+# 1) The user starts the recording and accepts Android's screen-capture dialog.
+- runFlow: helpers/start_recording.yaml
+- extendedWaitUntil:
+    visible: "NEVER_ON_SCREEN"
+    timeout: 4500
+    optional: true
+# 2) The recording keeps going while the user works in another app.
+- launchApp:
+    appId: ${OTHER_APP || 'com.coloros.calculator'}
+    stopApp: false
+- extendedWaitUntil:
+    visible: "NEVER_ON_SCREEN"
+    timeout: 2000
+    optional: true
+- tapOn: "7"
+- tapOn: "5"
+- tapOn: "3"
+- extendedWaitUntil:
+    visible: "NEVER_ON_SCREEN"
+    timeout: 1500
+    optional: true
