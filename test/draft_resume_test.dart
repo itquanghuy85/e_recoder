@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:e_screen_recorder/app/settings_store.dart';
@@ -128,4 +129,75 @@ void main() {
       expect((await l.store.load(_uri))!.markers, isNotEmpty);
     },
   );
+
+  // Audit 22/12 Flutter #9: one key for the job in progress. A second recording saved while the first
+  // was still being built overwrote it, and the first one's end then crossed out the second: killed
+  // then, both automatic edits were lost.
+  test('two builds at once: each job stays written down until its own end', () async {
+    const a = 'content://v/a', b = 'content://v/b';
+    final l = await _launch({'marker.mode': 1});
+    for (final u in [a, b]) {
+      await l.store.save(
+        EditProject.fresh(
+          sourceUri: u,
+          name: '$u.mp4',
+          durationMs: 20000,
+          frameW: 720,
+          frameH: 1600,
+        ),
+      );
+    }
+    l.c.read(recorderProvider);
+    l.fake.locateGate = Completer<void>();
+    RecSavedEvent saved(String u) => RecSavedEvent(
+      u,
+      '$u.mp4',
+      20000,
+      1000,
+      width: 720,
+      height: 1600,
+      touches: [RawTouch(tMs: 5000)],
+    );
+    l.fake.controller.add(saved(a));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    l.fake.controller.add(saved(b));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    String? pending() =>
+        l.c.read(settingsStoreProvider).getString('draft.pending');
+    // Both are still to be built: the app killed now must find both at the next launch.
+    expect(pending(), contains(a));
+    expect(pending(), contains(b));
+    l.fake.locateGate!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(pending(), isNull);
+    expect((await l.store.load(a))!.markers, isNotEmpty);
+    expect((await l.store.load(b))!.markers, isNotEmpty);
+  });
+
+  test('two jobs written down: both are finished at the next launch', () async {
+    const a = 'content://v/a', b = 'content://v/b';
+    final l = await _launch({
+      'draft.pending': jsonEncode([
+        {'uri': a, 'touches': [5000], 'tries': 0},
+        {'uri': b, 'touches': [9000], 'tries': 0},
+      ]),
+    });
+    for (final u in [a, b]) {
+      await l.store.save(
+        EditProject.fresh(
+          sourceUri: u,
+          name: '$u.mp4',
+          durationMs: 20000,
+          frameW: 720,
+          frameH: 1600,
+        ),
+      );
+    }
+    final n = l.c.read(recorderProvider.notifier);
+    await n.draftReady;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect((await l.store.load(a))!.markers, isNotEmpty);
+    expect((await l.store.load(b))!.markers, isNotEmpty);
+    expect(l.c.read(settingsStoreProvider).getString('draft.pending'), isNull);
+  });
 }

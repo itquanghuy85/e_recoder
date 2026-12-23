@@ -208,6 +208,57 @@ class RecorderController extends Notifier<RecorderState> {
 
   static const _pendingKey = 'draft.pending';
 
+  /// The builds written down and not finished yet, one per video. A list: with one entry a second
+  /// recording saved while the first was still being built overwrote it, and the first one's end then
+  /// crossed out the second (audit 22/12 Flutter #9). An older single job (a map) still reads.
+  List<({String uri, List<int> touches, int tries})> _pendingJobs() {
+    final raw = ref.read(settingsStoreProvider).getString(_pendingKey);
+    if (raw == null) return [];
+    try {
+      final j = jsonDecode(raw);
+      final list = j is List ? j : [j];
+      return [
+        for (final e in list.cast<Map<String, dynamic>>())
+          (
+            uri: e['uri'] as String,
+            touches: [for (final t in e['touches'] as List) (t as num).toInt()],
+            tries: (e['tries'] as num?)?.toInt() ?? 0,
+          ),
+      ];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _savePendingJobs(
+    List<({String uri, List<int> touches, int tries})> jobs,
+  ) async {
+    final store = ref.read(settingsStoreProvider);
+    if (jobs.isEmpty) {
+      await store.remove(_pendingKey);
+      return;
+    }
+    await store.setString(
+      _pendingKey,
+      jsonEncode([
+        for (final j in jobs)
+          {'uri': j.uri, 'touches': j.touches, 'tries': j.tries},
+      ]),
+    );
+  }
+
+  Future<void> _addPendingJob(String uri, List<int> touches, int tries) =>
+      _savePendingJobs([
+        for (final j in _pendingJobs())
+          if (j.uri != uri) j,
+        (uri: uri, touches: touches, tries: tries),
+      ]);
+
+  Future<void> _removePendingJob(String uri) => _savePendingJobs([
+    for (final j in _pendingJobs())
+      if (j.uri != uri) j,
+  ]);
+
   /// The touches are only in memory until the edit is built from them, and finding where they were
   /// (looking at the frames) takes a while on a long recording. So the job is written down first and
   /// crossed out when done: if the app is killed in between, the next launch finishes it ([resumeDraft]).
@@ -223,11 +274,7 @@ class RecorderController extends Notifier<RecorderState> {
       milliseconds: 3000 + heard.length * 1200 + draft.durationMs ~/ 8,
     );
     final mk = ref.read(markerSettingsProvider);
-    final store = ref.read(settingsStoreProvider);
-    await store.setString(
-      _pendingKey,
-      jsonEncode({'uri': uri, 'touches': heard, 'tries': tries}),
-    );
+    await _addPendingJob(uri, heard, tries);
     try {
       {
         // Only a place seen exactly (the "show taps" spot) gets a mark and a zoom: one guessed from
@@ -277,36 +324,35 @@ class RecorderController extends Notifier<RecorderState> {
         }
       }
     } finally {
-      await store.remove(_pendingKey);
+      await _removePendingJob(uri);
     }
   }
 
   /// Finishes the automatic edit of a recording whose build was cut short (the app was killed while it
   /// ran). Done at launch; a job whose project or touches are gone is just dropped.
   Future<void> resumeDraft() async {
-    final store = ref.read(settingsStoreProvider);
-    final raw = store.getString(_pendingKey);
+    final raw = ref.read(settingsStoreProvider).getString(_pendingKey);
     if (raw == null) return;
-    try {
-      final j = jsonDecode(raw) as Map<String, dynamic>;
-      final uri = j['uri'] as String;
-      final touches = [
-        for (final t in j['touches'] as List) (t as num).toInt(),
-      ];
-      final tries = (j['tries'] as num?)?.toInt() ?? 0;
-      // Tracked like a live build: the editor and the result screen wait for it instead of opening the
-      // bare draft, which the build would then overwrite (or which would wipe the marks on close).
-      await _track(uri, () async {
-        final draft = await ref.read(projectStoreProvider).load(uri);
-        // Twice is enough: a video that keeps killing the app while it is looked at is left as it is.
-        if (draft == null || tries >= 2) {
-          await store.remove(_pendingKey);
-          return;
-        }
-        await _buildFromTouches(draft, uri, touches, tries: tries + 1);
-      }());
-    } catch (_) {
-      await store.remove(_pendingKey);
+    final jobs = _pendingJobs();
+    // Unreadable: dropped, as before.
+    if (jobs.isEmpty) await _savePendingJobs(const []);
+    for (final job in jobs) {
+      final (:uri, :touches, :tries) = job;
+      try {
+        // Tracked like a live build: the editor and the result screen wait for it instead of opening
+        // the bare draft, which the build would then overwrite (or which would wipe the marks on close).
+        await _track(uri, () async {
+          final draft = await ref.read(projectStoreProvider).load(uri);
+          // Twice is enough: a video that keeps killing the app while it is looked at is left as it is.
+          if (draft == null || tries >= 2) {
+            await _removePendingJob(uri);
+            return;
+          }
+          await _buildFromTouches(draft, uri, touches, tries: tries + 1);
+        }());
+      } catch (_) {
+        await _removePendingJob(uri);
+      }
     }
   }
 
