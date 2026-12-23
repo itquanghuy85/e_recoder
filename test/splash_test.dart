@@ -27,14 +27,14 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_app(enabled: true));
-    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 380));
     expect(find.text('E Screen Recorder'), findsOneWidget);
     expect(
       find.text('Cho người xem biết trước chỗ bạn sắp bấm'),
       findsOneWidget,
     );
-    await tester.pump(const Duration(milliseconds: 1000));
-    await tester.pumpAndSettle();
+    // 0,8 s in all (it was 1,5 s; owner's choice 23/12/2026): gone by then without waiting longer.
+    await tester.pump(const Duration(milliseconds: 470));
     expect(find.text('E Screen Recorder'), findsNothing);
     expect(find.text('APP'), findsOneWidget);
   });

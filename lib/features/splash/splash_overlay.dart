@@ -29,7 +29,7 @@ class SplashOverlay extends ConsumerStatefulWidget {
 
 class _SplashOverlayState extends ConsumerState<SplashOverlay>
     with SingleTickerProviderStateMixin {
-  static const _total = Duration(milliseconds: 1500);
+  static const _total = Duration(milliseconds: 800);
 
   late final AnimationController _c = AnimationController(
     vsync: this,
