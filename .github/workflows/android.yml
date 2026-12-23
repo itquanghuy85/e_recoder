@@ -1,0 +1,30 @@
+name: android
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          # Pinned to the version the app is built and tested with locally.
+          flutter-version: "3.47.4"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # A debug build first: the Gradle wrapper is not in the repo and Flutter writes it on the first
+      # build. (Release needs the signing key, which CI does not have: the build refuses it on purpose.)
+      - name: Debug build
+        run: flutter build apk --debug
+      - name: Kotlin unit tests (Robolectric)
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
