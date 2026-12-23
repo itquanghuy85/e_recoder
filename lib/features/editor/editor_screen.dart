@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -165,6 +166,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               duration: const Duration(seconds: 8),
+              // With an action Flutter keeps a snack bar until it is closed by hand; this one sat
+              // over the tools panel for good. It goes after its 8 s like any other.
+              persist: false,
               content: Text(
                 empty == 0 ? t.autoNoTouchesHeard : t.autoHeardNoMarks(empty),
               ),
@@ -615,11 +619,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, box) {
-              final layout = editorLayoutFor(
-                box.biggest,
-                // Read above the Scaffold: inside its body the keyboard inset is already taken out.
-                MediaQuery.viewInsetsOf(this.context).bottom,
-              );
+              // Read above the Scaffold: inside its body the keyboard inset is already taken out.
+              final keyboard = MediaQuery.viewInsetsOf(this.context).bottom;
+              final layout = editorLayoutFor(box.biggest, keyboard);
               final wide = layout == EditorLayout.side;
               final sideW = (box.maxWidth * 0.56).clamp(320.0, 640.0);
               final preview = SwipeZone(
@@ -723,22 +725,24 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   ],
                 );
               }
-              if (layout == EditorLayout.short) {
-                return Column(
-                  children: [
-                    SizedBox(height: box.maxHeight * 0.4, child: preview),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        child: Column(children: controls),
-                      ),
-                    ),
-                  ],
-                );
-              }
+              // Standing up: the picture takes what the tools leave, but never less than a share of the
+              // height without the keyboard (40 % on a short screen, 30 % else); the tools scroll when
+              // they need more. The same widgets in both cases and with the keyboard up or down, so a
+              // text being typed keeps its focus, and the picture no longer vanishes while typing.
+              final fullH = box.maxHeight + keyboard;
+              final minPreview =
+                  fullH * (layout == EditorLayout.short ? 0.4 : 0.3);
               return Column(
                 children: [
                   Expanded(child: preview),
-                  ...controls,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: math.max(0, box.maxHeight - minPreview),
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(children: controls),
+                    ),
+                  ),
                 ],
               );
             },
