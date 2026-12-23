@@ -9,7 +9,7 @@ import java.nio.ByteBuffer
  * Thread-safe MediaMuxer wrapper. The muxer can only start once every expected
  * track format is known; samples that arrive earlier are queued and flushed.
  */
-class MuxerBox(path: String, private val needAudio: Boolean) {
+class MuxerBox(path: String, private var needAudio: Boolean) {
     private val muxer = MediaMuxer(path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     private var videoTrack = -1
     private var audioTrack = -1
@@ -29,6 +29,19 @@ class MuxerBox(path: String, private val needAudio: Boolean) {
     fun addAudio(format: MediaFormat) {
         audioTrack = muxer.addTrack(format)
         maybeStart()
+    }
+
+    /**
+     * The sound failed for good: start with the video alone if the sound track never arrived (else
+     * the muxer would wait for ever and queue every frame in memory). A track already there just ends.
+     */
+    @Synchronized
+    fun giveUpAudio() {
+        if (finished || audioTrack >= 0) return
+        needAudio = false
+        maybeStart()
+        // Queued sound samples have no track to go to.
+        pending.removeAll { !it.video }
     }
 
     private fun maybeStart() {

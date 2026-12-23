@@ -166,6 +166,11 @@ class RecordingSession(
     private val sampleRate = 48_000
     private val chunkFrames = 1024
 
+    private companion object {
+        /** Failed reads in a row (10 ms apart) before the recording goes on without sound. */
+        const val AUDIO_GIVE_UP_READS = 200
+    }
+
     @SuppressLint("MissingPermission")
     private fun setupAudio() {
         val stereo = AudioFormat.Builder()
@@ -224,17 +229,35 @@ class RecordingSession(
         val sysBuf = ShortArray(chunkFrames * 2)
         val micBuf = ShortArray(chunkFrames)
         val mixed = ShortArray(chunkFrames * 2)
-        var framesWritten = 0L
-        var offsetUs = -1L
+        val clock = AudioClock(sampleRate, chunkFrames)
+        var failedReads = 0
         try {
             sys?.startRecording()
             mic?.startRecording()
-            offsetUs = nowUs - startUs
             var eosQueued = false
             while (true) {
                 val gotSys = sys?.let { readFully(it, sysBuf, sysBuf.size) } ?: false
                 val gotMic = mic?.let { readFully(it, micBuf, micBuf.size) } ?: false
-                if (!stopping && !paused && (gotSys || gotMic)) {
+                if (gotSys || gotMic) {
+                    failedReads = 0
+                } else if (!stopping) {
+                    // A recorder that keeps failing returns at once: without a pause this loop ran at
+                    // 100 % CPU, and with no sound format the muxer never started, so every video frame
+                    // piled up in memory. After ~2 s of failures the sound is given up and the picture saved.
+                    failedReads++
+                    if (failedReads >= AUDIO_GIVE_UP_READS) {
+                        com.huluca.escreenrecorder.DiagLog.log("rec", "audio given up after $failedReads failed reads")
+                        box.giveUpAudio()
+                        break
+                    }
+                    Thread.sleep(10)
+                }
+                val pts = if (!stopping && !paused && (gotSys || gotMic)) {
+                    clock.next(nowUs - startUs - pausedTotalUs)
+                } else {
+                    null
+                }
+                if (pts != null) {
                     for (i in 0 until chunkFrames) {
                         val m = if (gotMic) micBuf[i].toInt() else 0
                         val l = (if (gotSys) sysBuf[2 * i].toInt() else 0) + m
@@ -242,14 +265,12 @@ class RecordingSession(
                         mixed[2 * i] = l.coerceIn(-32768, 32767).toShort()
                         mixed[2 * i + 1] = r.coerceIn(-32768, 32767).toShort()
                     }
-                    val pts = offsetUs + framesWritten * 1_000_000L / sampleRate
                     queueAudio(enc, mixed, pts, 0)
-                    framesWritten += chunkFrames
                     lastAudioPts = pts
                 }
                 drainAudio(enc, info)
                 if (stopping && !eosQueued) {
-                    queueAudio(enc, null, offsetUs + framesWritten * 1_000_000L / sampleRate, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    queueAudio(enc, null, clock.endUs(), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                     eosQueued = true
                 }
                 if (eosQueued && drainAudio(enc, info)) break
