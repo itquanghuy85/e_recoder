@@ -1184,8 +1184,12 @@ class EditProject {
 
   // ---- persistence + export -------------------------------------------------------------------
 
+  /// The version of the saved form. Raise it when a field changes meaning; a project with a higher one
+  /// was written by a newer build and is not read (see [decode]).
+  static const schemaVersion = 2;
+
   String encode() => jsonEncode({
-    'v': 2,
+    'v': schemaVersion,
     'id': id,
     'sourceUri': sourceUri,
     'name': name,
@@ -1209,6 +1213,12 @@ class EditProject {
 
   factory EditProject.decode(String s) {
     final j = jsonDecode(s) as Map<String, dynamic>;
+    // Written by a newer build: reading it would drop what this build does not know, and the next save
+    // would lose it. The store keeps such a project aside instead (audit 22/12 Flutter #3).
+    final v = (j['v'] as num?)?.toInt() ?? 1;
+    if (v > schemaVersion) {
+      throw FormatException('project version $v is newer than $schemaVersion');
+    }
     List<T> list<T>(String k, T Function(Map<String, dynamic>) f) =>
         ((j[k] as List?) ?? const [])
             .map((e) => f(e as Map<String, dynamic>))
