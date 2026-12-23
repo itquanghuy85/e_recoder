@@ -126,17 +126,30 @@ class Exporter(private val ctx: Context) {
         next()
     }
 
+    /**
+     * Builds the composition on a worker thread (it opens the source, grabs full-size still frames and
+     * draws every overlay picture: seconds on a long edit, which froze the app when done on the main
+     * thread), then starts the Transformer back on the main thread, whose looper it reports to.
+     */
     private fun run(job: ExportJob, cb: Callback, base: Float) {
+        Thread({
+            val composition = try {
+                // A recording made without sound gets no silent AAC track: the file stays video-only unless
+                // the person added music or a voice-over. Source recordings that DO have sound keep the
+                // forced track, so stills and blank gaps stay in sync.
+                val hasAudio = job.audioClips.isNotEmpty() || sourceHasAudio(job.sourceUri)
+                buildComposition(job, hasAudio)
+            } catch (e: Throwable) {
+                // Also an OutOfMemoryError from a huge still: the export must fail, not hang or crash.
+                main.post { if (!cancelled) cb.onError("build_failed", e.javaClass.simpleName + ": " + e.message) }
+                return@Thread
+            }
+            main.post { if (!cancelled) transform(job, cb, base, composition) }
+        }, "esr-export-prepare").start()
+    }
+
+    private fun transform(job: ExportJob, cb: Callback, base: Float, composition: Composition) {
         val out = File(File(ctx.cacheDir, "export").also { it.mkdirs() }, "edit_${System.currentTimeMillis()}.mp4")
-        // A recording made without sound gets no silent AAC track: the file stays video-only unless the
-        // person added music or a voice-over. Source recordings that DO have sound keep the forced track,
-        // so stills and blank gaps stay in sync.
-        val hasAudio = job.audioClips.isNotEmpty() || sourceHasAudio(job.sourceUri)
-        val composition = try {
-            buildComposition(job, hasAudio)
-        } catch (e: Exception) {
-            cb.onError("build_failed", e.javaClass.simpleName + ": " + e.message); return
-        }
         val settings = VideoEncoderSettings.Builder().setBitrate(job.bitrate).build()
         val encoderFactory = DefaultEncoderFactory.Builder(ctx).setRequestedVideoEncoderSettings(settings).build()
         val t = Transformer.Builder(ctx)

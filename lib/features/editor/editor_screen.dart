@@ -615,7 +615,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, box) {
-              final wide = box.maxWidth > box.maxHeight && box.maxHeight < 600;
+              final layout = editorLayoutFor(
+                box.biggest,
+                // Read above the Scaffold: inside its body the keyboard inset is already taken out.
+                MediaQuery.viewInsetsOf(this.context).bottom,
+              );
+              final wide = layout == EditorLayout.side;
               final sideW = (box.maxWidth * 0.56).clamp(320.0, 640.0);
               final preview = SwipeZone(
                 onSwipe: _swipe,
@@ -718,7 +723,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   ],
                 );
               }
-              if (box.maxHeight < 560) {
+              if (layout == EditorLayout.short) {
                 return Column(
                   children: [
                     SizedBox(height: box.maxHeight * 0.4, child: preview),
@@ -745,6 +750,30 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 }
 
 final ValueNotifier<bool> _never = ValueNotifier<bool>(false);
+
+/// How the editor body is laid out.
+enum EditorLayout {
+  /// Picture on top, tools below (the usual phone).
+  column,
+
+  /// Picture on the left, tools on the right (a phone on its side).
+  side,
+
+  /// Picture keeps 40 % of the height, the rest scrolls (a short screen standing up, e.g. a Z Flip
+  /// cover screen).
+  short,
+}
+
+/// The layout for a body of [box] while the keyboard takes [keyboard] px of it. The choice is made on
+/// the height WITHOUT the keyboard: opening the keyboard to type a text shrank the body under 560 and
+/// switched layouts, which rebuilt the text field, dropped its focus and closed the keyboard again, so
+/// nothing could be typed.
+EditorLayout editorLayoutFor(Size box, double keyboard) {
+  final h = box.height + keyboard;
+  if (box.width > h && h < 600) return EditorLayout.side;
+  if (h < 560) return EditorLayout.short;
+  return EditorLayout.column;
+}
 
 class _Transport extends StatelessWidget {
   const _Transport({

@@ -37,7 +37,14 @@ class MainActivity : FlutterActivity() {
     }
 
     private var pendingStart: MethodChannel.Result? = null
+    /** Long jobs: scanning a whole video, waveforms, voice effects. */
     private val io = Executors.newFixedThreadPool(2)
+
+    /**
+     * Quick jobs (thumbnails, the media list, overlay pictures). They had shared [io] with the long
+     * ones, so one touch scan left the Library waiting tens of seconds for its thumbnails.
+     */
+    private val quick = Executors.newFixedThreadPool(2)
     private val main = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -275,7 +282,7 @@ class MainActivity : FlutterActivity() {
 
     private fun <T> async(result: MethodChannel.Result, name: String, block: () -> T) {
         val asked = System.currentTimeMillis()
-        io.execute {
+        poolFor(name).execute {
             val t0 = System.currentTimeMillis()
             try {
                 val v = block()
@@ -292,6 +299,8 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+
+    private fun poolFor(name: String) = if (CallPools.isLong(name)) io else quick
 
     /**
      * Renders one marker body (transparent PNG, sized to its bounds) for the editor and the

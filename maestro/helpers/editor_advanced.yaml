@@ -10,5 +10,13 @@ tags:
       notVisible:
         id: "tool_cover"
     commands:
+      # The Basic/Advanced row sits at the bottom of the tools panel; on a short screen (or under a
+      # snackbar) it has to be scrolled into view first.
+      - scrollUntilVisible:
+          element:
+            id: "editor_mode_advanced"
+          direction: DOWN
+          timeout: 8000
+          centerElement: true
       - tapOn:
           id: "editor_mode_advanced"
