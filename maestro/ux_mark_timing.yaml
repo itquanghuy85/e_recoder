@@ -18,33 +18,8 @@ tags:
     id: "purpose_tutorial"
 - tapOn:
     id: "quick_marks_auto"
-- tapOn: "Bắt đầu quay"
-- runFlow:
-    when:
-      visible: "Sẵn sàng quay chưa."
-    commands:
-      - tapOn: "Sẵn sàng quay"
-- retry:
-    maxRetries: 3
-    commands:
-      - runFlow:
-          when:
-            visible: "Bắt đầu quay"
-          commands:
-            - tapOn: "Bắt đầu quay"
-      - runFlow:
-          when:
-            visible: "Trong khi dùng ứng dụng"
-          commands:
-            - tapOn: "Trong khi dùng ứng dụng"
-      - extendedWaitUntil:
-          visible: "Bắt đầu ngay|Chia sẻ màn hình|Dừng quay"
-          timeout: 8000
-- runFlow:
-    when:
-      visible: "Bắt đầu ngay|Chia sẻ màn hình"
-    commands:
-      - tapOn: "Bắt đầu ngay|Chia sẻ màn hình"
+# Start through the shared helper: it also answers the newer dialogs (touch-time notice, "show taps" off).
+- runFlow: helpers/start_recording.yaml
 - extendedWaitUntil:
     visible: "NEVER_ON_SCREEN_STILL_PAGE"
     timeout: 4000
@@ -94,7 +69,11 @@ tags:
     visible: "NEVER_ON_SCREEN_STILL_PAGE"
     timeout: 3000
     optional: true
-- tapOn: "Chuyển đổi đơn vị"
+# Samsung's calculator has a "unit converter" button that opens a new screen; other calculators may
+# not, then this step is skipped (the fast-tap part above still runs).
+- tapOn:
+    text: "Chuyển đổi đơn vị"
+    optional: true
 - extendedWaitUntil:
     visible: "NEVER_ON_SCREEN_STILL_PAGE"
     timeout: 3500
