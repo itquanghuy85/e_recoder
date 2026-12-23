@@ -40,15 +40,7 @@ tags:
 - tapOn:
     text: "Dừng"
     below: "Đang quay màn hình"
-- pressKey: Home
-- extendedWaitUntil:
-    visible: "NEVER_ON_SCREEN"
-    timeout: 5000
-    optional: true
-# Back in the app (not cold): the saved recording is announced and the library is fresh, no pull needed.
-- launchApp:
-    appId: com.huluca.escreenrecorder
-    stopApp: false
+# Stop opens the app by itself (the shade closes): the result shows without going back to the app.
 - extendedWaitUntil:
     visible: "Đã lưu ESR_.*|Quay xong rồi"
     timeout: 40000

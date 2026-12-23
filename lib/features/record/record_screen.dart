@@ -449,7 +449,12 @@ class _LiveView extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight),
+            // Full width too: the scroll view lets its child be narrower, and the column (clock,
+            // "Saving video...") then sat on the left instead of in the middle.
+            constraints: BoxConstraints(
+              minHeight: box.maxHeight,
+              minWidth: box.maxWidth,
+            ),
             child: IntrinsicHeight(
               child: Column(
                 children: [

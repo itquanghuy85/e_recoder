@@ -31,4 +31,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('"Saving video..." sits in the middle of the screen', (tester) async {
+    tester.view.physicalSize = const Size(411, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final (:app, :fake) = await buildTestApp(
+      prefs: {'purpose': Purpose.plain.index},
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    fake.controller.add(RecStateEvent(RecPhase.saving, 65000));
+    await tester.pump(const Duration(milliseconds: 100));
+    final spinner = tester.getCenter(find.byType(CircularProgressIndicator));
+    expect(spinner.dx, closeTo(411 / 2, 2));
+    expect(tester.getCenter(find.text('Đang lưu video…')).dx, closeTo(411 / 2, 2));
+  });
 }

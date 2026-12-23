@@ -455,7 +455,15 @@ class RecorderService : Service(), ControlBar.Listener {
         if (session != null && config?.clean == true && config?.floatingBar == true && !paused) {
             b.addAction(action(ACTION_MARK, R.string.notif_action_mark, 4))
         }
-        b.addAction(action(ACTION_STOP, R.string.notif_action_stop, 3))
+        // Stop opens the app (see MainActivity.stopIfAsked): that closes the shade and shows the result.
+        val stop = PendingIntent.getActivity(
+            this, 3,
+            Intent(this, MainActivity::class.java)
+                .setAction(ACTION_STOP_FROM_NOTIFICATION)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        b.addAction(Notification.Action.Builder(null, getString(R.string.notif_action_stop), stop).build())
         return b.build()
     }
 
@@ -489,6 +497,7 @@ class RecorderService : Service(), ControlBar.Listener {
         const val ACTION_PAUSE = "esr.pause"
         const val ACTION_RESUME = "esr.resume"
         const val ACTION_STOP = "esr.stop"
+        const val ACTION_STOP_FROM_NOTIFICATION = "esr.stop_from_notification"
         const val ACTION_MARK = "esr.mark"
         private const val ARM_TIMEOUT_MS = 8000L
         const val EXTRA_CODE = "code"

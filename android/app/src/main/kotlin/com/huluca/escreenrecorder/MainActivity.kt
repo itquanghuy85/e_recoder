@@ -26,6 +26,28 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        stopIfAsked(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        stopIfAsked(intent)
+    }
+
+    /**
+     * "Stop" in the recording notification opens the app (which also closes the notification shade:
+     * a service action left it open, the person could not see that anything happened) and stops the
+     * recording from here; the app shows the result as soon as the video is saved. Runs before
+     * onResume, so the stop is sent before the app counts as being in front.
+     */
+    private fun stopIfAsked(i: Intent?) {
+        if (i?.action != RecorderService.ACTION_STOP_FROM_NOTIFICATION) return
+        i.action = null
+        sendToService(RecorderService.ACTION_STOP)
+    }
+
     override fun onResume() {
         super.onResume()
         RecorderService.appFront(true)
