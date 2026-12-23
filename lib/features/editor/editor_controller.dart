@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter/services.dart' show PlatformException;
 
+import '../../core/diag.dart';
 import '../../core/native_recorder.dart';
 import '../marker/marker_spec.dart';
 import '../marker/marker_timing.dart';
@@ -75,7 +76,11 @@ class EditorController extends ChangeNotifier {
     this.autosaveDelay = const Duration(milliseconds: 500),
   }) {
     _project = project;
-    _sub = native.events.listen(_onEvent);
+    // An event that cannot be read is logged; it must not go unhandled (audit 22/12 Flutter).
+    _sub = native.events.listen(
+      _onEvent,
+      onError: (Object e) => diag('editor event error: $e'),
+    );
   }
 
   final NativeRecorder native;

@@ -109,6 +109,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       }
       final store = ref.read(projectStoreProvider);
       var project = await store.load(widget.entry.uri);
+      // Left while the project was read: close the player instead of building an editor for nobody
+      // (it leaked, and setState threw; audit 22/12 Flutter #8).
+      if (!mounted) {
+        await v.dispose();
+        return;
+      }
       final size = v.value.size;
       project ??= EditProject.fresh(
         sourceUri: widget.entry.uri,

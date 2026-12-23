@@ -7,6 +7,7 @@ import 'package:e_screen_recorder/features/editor/project_store.dart';
 import 'package:e_screen_recorder/features/marker/marker_spec.dart';
 import 'package:e_screen_recorder/features/marker/marker_timing.dart';
 import 'package:flutter/painting.dart' show Color;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers/fake_recorder.dart';
@@ -133,6 +134,16 @@ void main() {
     expect(c.exportState.result!.name, 'ESR_edit.mp4');
     c.dismissExport();
     expect(c.exportState.phase, ExportPhase.idle);
+  });
+
+  // Audit 22/12 Flutter (listen without onError): an error on the native event stream was unhandled.
+  test('an error on the event stream is logged, later events still arrive', () async {
+    await c.startExport(ExportQuality.original);
+    fake.controller.addError(PlatformException(code: 'bad_event'));
+    await Future<void>.delayed(Duration.zero);
+    fake.controller.add(ExportErrorEvent('export_failed', 'x'));
+    await Future<void>.delayed(Duration.zero);
+    expect(c.exportState.phase, ExportPhase.error);
   });
 
   test('export error is reported', () async {
