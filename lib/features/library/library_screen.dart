@@ -166,6 +166,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final c = Theme.of(context).colorScheme;
     final list = ref.watch(mediaListProvider);
 
+    // Back while picking ends the pick; it used to close the app (audit 22/12 UI #21).
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exitSelection();
+      },
+      child: _body(context, t, tt, c, list),
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    AppL10n t,
+    TextTheme tt,
+    ColorScheme c,
+    AsyncValue<List<MediaEntry>> list,
+  ) {
     return Column(
       children: [
         Padding(

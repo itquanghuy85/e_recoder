@@ -63,6 +63,27 @@ void main() {
     expect(find.textContaining('24,0 MB'), findsWidgets);
   });
 
+  // Audit 22/12 UI #21: Back while picking several videos left the app instead of ending the pick.
+  testWidgets('Back while picking ends the pick, it does not leave', (
+    tester,
+  ) async {
+    final (:app, fake: _) = await buildTestApp(
+      media: [_entry('ESR_1.mp4'), _entry('ESR_2.mp4')],
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thư viện'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('ESR_1.mp4').first);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsIdentifier('library_select'), findsNothing);
+    final popped = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(popped, isTrue, reason: 'the app handled Back, it did not close');
+    expect(find.bySemanticsIdentifier('library_select'), findsOneWidget);
+    expect(find.text('ESR_1.mp4'), findsWidgets);
+  });
+
   testWidgets('frame rate is picked under More options', (tester) async {
     _phone(tester);
     final (:app, fake: _) = await buildTestApp(prefs: {'purpose': 2});
