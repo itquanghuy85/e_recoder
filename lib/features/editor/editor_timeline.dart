@@ -514,8 +514,16 @@ class EditorTimelineState extends State<EditorTimeline> {
 
   void _onTap(TapUpDetails d, double w) {
     final h = _hit(d.localPosition, w);
-    if (h.chip != null) {
-      _select(h.chip!);
+    final ch = h.chip;
+    if (ch != null) {
+      _select(ch);
+      // A mark, text, sticker... tapped while the playhead is elsewhere: go to it, so the preview
+      // shows what was picked (it is only drawn while the playhead is inside it).
+      if (ch.kind != _Kind.segment &&
+          !c.playing &&
+          (c.outMs < ch.startOut || c.outMs >= ch.endOut)) {
+        c.seekOut(ch.startOut);
+      }
       return;
     }
     c.select(null);
