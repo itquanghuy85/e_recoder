@@ -47,4 +47,29 @@ class ExportServiceNotifTest {
         assertEquals("done", done.extras.getString("android.text"))
         assertEquals(1, shadowOf(nm).size())
     }
+
+    /** Cancel from the notification: the progress notification goes and the service stops. */
+    @Test
+    fun `cancel from the notification removes it and stops the service`() {
+        val ctl = Robolectric.buildService(ExportService::class.java).create()
+        val svc = ctl.get()
+        val nm = svc.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(
+            NotificationChannel(ExportService.CHANNEL, "export", NotificationManager.IMPORTANCE_LOW),
+        )
+        svc.goForeground(
+            Notification.Builder(svc, ExportService.CHANNEL)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setContentText("40%")
+                .setOngoing(true)
+                .build(),
+        )
+        assertNotNull(shadowOf(nm).getNotification(ExportService.NOTIF_ID))
+
+        svc.onStartCommand(android.content.Intent(ExportService.ACTION_CANCEL), 0, 2)
+
+        assertNull(shadowOf(nm).getNotification(ExportService.NOTIF_ID))
+        assertEquals(true, shadowOf(svc).isStoppedBySelf)
+    }
 }
+
