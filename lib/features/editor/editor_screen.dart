@@ -549,7 +549,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.entry.name, overflow: TextOverflow.ellipsis),
+          // #13: the name had one line between six buttons and showed as "ES...". Smaller, up to two
+          // lines (a name without spaces breaks anywhere), and History moved into the ⋮ menu.
+          titleSpacing: 0,
+          title: Text(
+            widget.entry.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           actions: [
             ListenableBuilder(
               listenable: c,
@@ -571,16 +579,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                       icon: const Icon(Icons.redo),
                     ),
                   ),
-                  Semantics(
-                    identifier: 'editor_history',
-                    child: IconButton(
-                      tooltip: t.historyTitle,
-                      onPressed: c.canUndo || c.canRedo
-                          ? () => showEditHistorySheet(context, c)
-                          : null,
-                      icon: const Icon(Icons.history),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -591,9 +589,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 onSelected: (v) => switch (v) {
                   1 => _saveTemplate(c),
                   2 => _pickTemplate(c),
+                  3 => showEditHistorySheet(context, c),
                   _ => _confirmReset(c),
                 },
                 itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 3,
+                    enabled: c.canUndo || c.canRedo,
+                    child: Semantics(
+                      identifier: 'editor_history',
+                      child: Text(t.historyTitle),
+                    ),
+                  ),
                   PopupMenuItem(value: 1, child: Text(t.templateSave)),
                   PopupMenuItem(value: 2, child: Text(t.templateApply)),
                   PopupMenuItem(value: 0, child: Text(t.resetProject)),
@@ -905,6 +912,15 @@ class _SelectBar extends StatelessWidget {
   Widget _bar(BuildContext context) {
     final t = AppL10n.of(context);
     final tt = Theme.of(context).textTheme;
+    // #13: the row grows with the system font only up to 1.15x and its chips are compact, so it does
+    // not take the height the picture needs.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: _barRow(context, t, tt),
+    );
+  }
+
+  Widget _barRow(BuildContext context, AppL10n t, TextTheme tt) {
     return SingleChildScrollView(
       key: const ValueKey('select_bar'),
       scrollDirection: Axis.horizontal,
@@ -915,6 +931,7 @@ class _SelectBar extends StatelessWidget {
             identifier: 'timeline_multi',
             child: FilterChip(
               label: Text(t.editMultiSelect),
+              visualDensity: VisualDensity.compact,
               selected: c.multiSelect,
               onSelected: c.setMultiSelect,
             ),

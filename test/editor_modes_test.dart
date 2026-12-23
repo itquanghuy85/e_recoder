@@ -6,6 +6,7 @@ import 'package:e_screen_recorder/features/editor/project_store.dart';
 import 'package:e_screen_recorder/features/marker/marker_spec.dart';
 import 'package:e_screen_recorder/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player/video_player.dart';
 
@@ -139,4 +140,23 @@ void main() {
     expect(identical(c.project, before), isTrue);
     expect(c.project.markers.length, 1);
   });
+
+  // #13 (audit 22/12): on an Oppo with the system font at 135 % and a 423 dp wide screen, the line
+  // under Basic/Advanced was cut ("... vẫn giữ mọi t...").
+  for (final adv in [false, true]) {
+    testWidgets('the mode hint is not cut at 135 % text on a 423 dp screen (advanced: $adv)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(423 * 2.55, 941 * 2.55);
+      tester.view.devicePixelRatio = 2.55;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(_host(c, advanced: adv));
+      final t = await AppL10n.delegate.load(const Locale('vi'));
+      final hint = adv ? t.editorModeHintAdvanced : t.editorModeHintBasic;
+      final p = tester.renderObject<RenderParagraph>(find.text(hint));
+      expect(p.didExceedMaxLines, isFalse, reason: hint);
+    });
+  }
 }

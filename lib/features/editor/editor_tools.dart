@@ -348,46 +348,52 @@ class EditorTools extends StatelessWidget {
     );
   }
 
-  /// Basic / Advanced, with a line saying what each means. The choice is remembered by the screen.
+  /// Basic / Advanced, with a line under them saying what each means. The line has the full width and
+  /// wraps instead of being cut (#13: beside the chips, at a 135 % system font, it lost its end). The
+  /// row grows with the system font only up to 1.15x, like the tool rows above it. The choice is
+  /// remembered by the screen.
   Widget _modeRow(BuildContext context) {
     final t = AppL10n.of(context);
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-      child: Row(
-        children: [
-          Semantics(
-            identifier: 'editor_mode_basic',
-            child: ChoiceChip(
-              key: const ValueKey('editor_mode_basic'),
-              label: Text(t.editorModeBasic),
-              selected: !advanced,
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) => onAdvanced?.call(false),
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Semantics(
+                  identifier: 'editor_mode_basic',
+                  child: ChoiceChip(
+                    key: const ValueKey('editor_mode_basic'),
+                    label: Text(t.editorModeBasic),
+                    selected: !advanced,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => onAdvanced?.call(false),
+                  ),
+                ),
+                const SizedBox(width: Space.xs),
+                Semantics(
+                  identifier: 'editor_mode_advanced',
+                  child: ChoiceChip(
+                    key: const ValueKey('editor_mode_advanced'),
+                    label: Text(t.editorModeAdvanced),
+                    selected: advanced,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => onAdvanced?.call(true),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(width: Space.xs),
-          Semantics(
-            identifier: 'editor_mode_advanced',
-            child: ChoiceChip(
-              key: const ValueKey('editor_mode_advanced'),
-              label: Text(t.editorModeAdvanced),
-              selected: advanced,
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) => onAdvanced?.call(true),
-            ),
-          ),
-          const SizedBox(width: Space.sm),
-          Expanded(
-            child: Text(
+            Text(
               advanced ? t.editorModeHintAdvanced : t.editorModeHintBasic,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
