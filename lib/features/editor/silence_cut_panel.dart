@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/formatters.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_tokens.dart';
 import 'editor_controller.dart';
 
 String _secs(int ms) =>
-    '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')}s';
+    '${localDecimal((ms / 1000).toStringAsFixed(1))}s';
 
 /// One-tap cut of the quiet stretches: find them, review the list (with a shortest-length slider,
 /// a small keep-at-each-end pad and the speed of the parts that stay), then cut in one undoable step.

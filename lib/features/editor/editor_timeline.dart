@@ -276,10 +276,7 @@ class EditorTimelineState extends State<EditorTimeline> {
 
   static String _fmtSpeed(double s) => s == s.roundToDouble()
       ? s.toInt().toString()
-      : s
-            .toStringAsFixed(2)
-            .replaceAll(RegExp(r'0+$'), '')
-            .replaceAll('.', ',');
+      : localDecimal(s.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), ''));
 
   double _x(int outMs, double w) => w / 2 + (outMs - c.outMs) * pxPerMs;
 

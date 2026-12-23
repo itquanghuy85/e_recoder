@@ -63,6 +63,20 @@ void main() {
     expect(find.textContaining('24,0 MB'), findsWidgets);
   });
 
+  // Audit 22/12 UI #16: numbers with a fraction always had a comma, also in English.
+  testWidgets('in English the library shows a decimal point', (tester) async {
+    final (:app, fake: _) = await buildTestApp(
+      media: [_entry('ESR_1.mp4')],
+      locale: const Locale('en'),
+    );
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('24.0 MB'), findsWidgets);
+    expect(find.textContaining('24,0 MB'), findsNothing);
+  });
+
   // Audit 22/12 UI #21: Back while picking several videos left the app instead of ending the pick.
   testWidgets('Back while picking ends the pick, it does not leave', (
     tester,

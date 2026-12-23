@@ -4,20 +4,21 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/formatters.dart';
 import '../../core/platform_support.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_tokens.dart';
 import '../marker/marker_inspector.dart';
 import '../marker/marker_settings.dart' show MarkerSettings;
 import '../marker/marker_spec.dart';
-import 'editor_controller.dart';
-import 'editor_pro_tools.dart';
 import 'auto_caption_sheet.dart';
 import 'auto_marks_panel.dart';
 import 'caption_panel.dart';
+import 'edit_project.dart';
+import 'editor_controller.dart';
+import 'editor_pro_tools.dart';
 import 'silence_cut_panel.dart';
 import 'srt.dart';
-import 'edit_project.dart';
 import 'touch_log.dart' show InputMode;
 import 'transition_preview.dart';
 
@@ -438,10 +439,10 @@ Widget editorSlider({
 }
 
 String editorSecs(double ms) =>
-    '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')}s';
+    '${localDecimal((ms / 1000).toStringAsFixed(1))}s';
 
 String editorSecs2(double ms) =>
-    '${(ms / 1000).toStringAsFixed(2).replaceAll('.', ',')}s';
+    '${localDecimal((ms / 1000).toStringAsFixed(2))}s';
 
 /// Title row of an inspector with the delete action always in reach (the panel scrolls).
 Widget inspectorHeader(BuildContext context, EditorController c, String title) {
@@ -591,7 +592,7 @@ class _CutPanel extends StatelessWidget {
 // ---- speed --------------------------------------------------------------------------------------
 
 String _fmtX(double s) =>
-    '${s == s.roundToDouble() ? s.toInt() : s.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',')}×';
+    '${s == s.roundToDouble() ? s.toInt() : localDecimal(s.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), ''))}×';
 
 class _SpeedPanel extends StatelessWidget {
   const _SpeedPanel({required this.c});
@@ -1653,7 +1654,7 @@ class _ZoomPanel extends StatelessWidget {
           min: 1.3,
           max: 4,
           onChanged: (v) => c.updateZoom(sel.copyWith(scale: v), record: false),
-          fmt: (v) => '${v.toStringAsFixed(1).replaceAll('.', ',')}×',
+          fmt: (v) => '${localDecimal(v.toStringAsFixed(1))}×',
         ),
         editorSlider(
           context: context,
@@ -1857,7 +1858,7 @@ class _AutoPanel extends StatelessWidget {
             o.copyWith(pauseZoom: v < 1.1 ? 1.0 : v.clamp(1.2, 1.5)),
           ),
           fmt: (v) =>
-              v < 1.1 ? '—' : '${v.toStringAsFixed(1).replaceAll('.', ',')}×',
+              v < 1.1 ? '—' : '${localDecimal(v.toStringAsFixed(1))}×',
         ),
         Text(t.inputModeTitle, style: tt.labelLarge),
         Wrap(
@@ -1901,7 +1902,7 @@ class _AutoPanel extends StatelessWidget {
             min: 1.2,
             max: 4,
             onChanged: (v) => c.setDirectorOptions(o.copyWith(zoomScale: v)),
-            fmt: (v) => '${v.toStringAsFixed(1).replaceAll('.', ',')}×',
+            fmt: (v) => '${localDecimal(v.toStringAsFixed(1))}×',
           ),
           editorSlider(
             context: context,

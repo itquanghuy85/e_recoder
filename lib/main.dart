@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app_shell.dart';
+import 'core/formatters.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/splash/splash_overlay.dart';
 import 'app/settings_store.dart';
@@ -52,8 +53,13 @@ class EScreenRecorderApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      builder: (context, child) =>
-          SplashOverlay(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        // Below Localizations: the language actually in use, also when it comes from the device.
+        decimalMark = Localizations.localeOf(context).languageCode == 'vi'
+            ? ','
+            : '.';
+        return SplashOverlay(child: child ?? const SizedBox.shrink());
+      },
       home: const _Root(),
     );
   }

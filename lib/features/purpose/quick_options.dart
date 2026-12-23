@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/formatters.dart';
+import '../../core/platform_support.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_tokens.dart';
 import '../editor/auto_director.dart';
@@ -11,7 +13,6 @@ import '../marker/marker_spec.dart';
 import '../marker/marker_timing.dart';
 import '../record/rec_settings.dart';
 import '../record/rec_settings_sheet.dart';
-import '../../core/platform_support.dart';
 import 'purpose.dart';
 
 /// How a tutorial gets its tap marks. [auto]: a clean recording, marks drawn afterwards at every tap.
@@ -462,7 +463,7 @@ class _Bits {
 
 /// Milliseconds as seconds with a comma, like "2,5 s".
 String _secs(int ms) =>
-    '${(ms / 1000).toStringAsFixed(1).replaceAll('.', ',')} s';
+    '${localDecimal((ms / 1000).toStringAsFixed(1))} s';
 
 AudioMode _audio(bool mic, bool system) => mic && system
     ? AudioMode.both
