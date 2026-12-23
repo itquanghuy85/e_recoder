@@ -51,6 +51,76 @@ class DspTest {
         assertEquals(64, mags.indices.maxByOrNull { mags[it] })
     }
 
+    /** The denoise as it was before it stopped copying the signal (padded copy, full-length norm). */
+    private fun oldDenoise(x: FloatArray, alpha: Float, floor: Float): FloatArray {
+        val n = 1024
+        val hop = 256
+        val frames = (x.size - n + hop - 1) / hop + 1
+        val len = (frames - 1) * hop + n
+        val win = FloatArray(n) { (0.5 - 0.5 * Math.cos(2 * PI * it / n)).toFloat() }
+        val src = x.copyOf(len)
+        val re = DoubleArray(n)
+        val im = DoubleArray(n)
+        fun load(f: Int) {
+            val o = f * hop
+            for (k in 0 until n) { re[k] = (src[o + k] * win[k]).toDouble(); im[k] = 0.0 }
+        }
+        val energy = DoubleArray(frames)
+        for (f in 0 until frames) {
+            var e = 0.0
+            val o = f * hop
+            for (k in 0 until n) { val v = src[o + k] * win[k]; e += v * v }
+            energy[f] = e
+        }
+        val sorted = energy.sortedArray()
+        val take = maxOf(4, frames / 10).coerceAtMost(frames)
+        val thr = sorted[take - 1]
+        val bins = n / 2 + 1
+        val noise = DoubleArray(bins)
+        var count = 0
+        for (f in 0 until frames) {
+            if (energy[f] > thr) continue
+            load(f)
+            Dsp.fft(re, im, false)
+            for (b in 0 until bins) noise[b] += Math.hypot(re[b], im[b])
+            count++
+        }
+        for (b in 0 until bins) noise[b] /= maxOf(1, count)
+        val out = FloatArray(len)
+        val norm = FloatArray(len)
+        val prev = FloatArray(bins) { 1f }
+        for (f in 0 until frames) {
+            load(f)
+            Dsp.fft(re, im, false)
+            for (b in 0 until bins) {
+                val m = Math.hypot(re[b], im[b])
+                var g = maxOf(floor.toDouble(), 1.0 - alpha * noise[b] / (m + 1e-9)).toFloat()
+                g = 0.5f * prev[b] + 0.5f * g
+                prev[b] = g
+                re[b] *= g; im[b] *= g
+                if (b in 1 until n / 2) { re[n - b] *= g; im[n - b] *= g }
+            }
+            Dsp.fft(re, im, true)
+            val o = f * hop
+            for (k in 0 until n) {
+                out[o + k] += (re[k] * win[k]).toFloat()
+                norm[o + k] += win[k] * win[k]
+            }
+        }
+        return FloatArray(x.size) { out[it] / maxOf(norm[it], 1e-3f) }
+    }
+
+    @Test fun leanerDenoiseGivesTheSameSound() {
+        val x = noisyVoice()
+        for (level in listOf("light", "strong")) {
+            val (a, f) = Dsp.denoiseParams(level)!!
+            val want = oldDenoise(x, a, f)
+            val got = Dsp.denoise(x, level)
+            assertEquals(want.size, got.size)
+            for (i in want.indices) assertEquals("sample $i", want[i], got[i], 1e-5f)
+        }
+    }
+
     @Test fun noiseReductionQuietsTheNoiseAndKeepsTheVoice() {
         val x = noisyVoice()
         val before = rms(x, 1000, 5000)

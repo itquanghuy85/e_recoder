@@ -84,19 +84,22 @@ object Dsp {
         val frames = (x.size - N + HOP - 1) / HOP + 1
         val len = (frames - 1) * HOP + N
         val win = FloatArray(N) { (0.5 - 0.5 * cos(2 * PI * it / N)).toFloat() }
-        val src = x.copyOf(len)
+        // Past the end the signal reads as silence. No padded copy, and below no buffers of the whole
+        // length besides the result: a 10-minute voice-over had needed ~5 copies of itself (~500 MB).
+        fun at(i: Int) = if (i < x.size) x[i] else 0f
+        check(len >= x.size)
         val re = DoubleArray(N)
         val im = DoubleArray(N)
         fun load(f: Int) {
             val o = f * HOP
-            for (k in 0 until N) { re[k] = (src[o + k] * win[k]).toDouble(); im[k] = 0.0 }
+            for (k in 0 until N) { re[k] = (at(o + k) * win[k]).toDouble(); im[k] = 0.0 }
         }
         // pass 1: frame energies
         val energy = DoubleArray(frames)
         for (f in 0 until frames) {
             var e = 0.0
             val o = f * HOP
-            for (k in 0 until N) { val v = src[o + k] * win[k]; e += v * v }
+            for (k in 0 until N) { val v = at(o + k) * win[k]; e += v * v }
             energy[f] = e
         }
         val sorted = energy.sortedArray()
@@ -115,8 +118,7 @@ object Dsp {
         }
         for (b in 0 until bins) noise[b] /= max(1, count)
         // pass 3: gain, resynthesis with overlap-add
-        val out = FloatArray(len)
-        val norm = FloatArray(len)
+        val out = FloatArray(x.size)
         val prev = FloatArray(bins) { 1f }
         for (f in 0 until frames) {
             load(f)
@@ -131,12 +133,20 @@ object Dsp {
             }
             fft(re, im, true)
             val o = f * HOP
-            for (k in 0 until N) {
-                out[o + k] += (re[k] * win[k]).toFloat()
-                norm[o + k] += win[k] * win[k]
-            }
+            for (k in 0 until minOf(N, x.size - o)) out[o + k] += (re[k] * win[k]).toFloat()
         }
-        return FloatArray(x.size) { out[it] / max(norm[it], 1e-3f) }
+        // Overlap-add normalisation: the sum of squared windows over the frames covering each sample.
+        for (i in out.indices) {
+            var norm = 0f
+            var f = maxOf(0, (i - N) / HOP)
+            while (f < frames && f * HOP <= i) {
+                val k = i - f * HOP
+                if (k < N) norm += win[k] * win[k]
+                f++
+            }
+            out[i] /= max(norm, 1e-3f)
+        }
+        return out
     }
 
     /** Ring modulation plus a short comb: the classic metallic "robot". */
@@ -215,24 +225,34 @@ object VoiceFx {
     @OptIn(UnstableApi::class)
     fun process(src: String, out: File, fx: String, denoise: String) {
         require(VoiceFxMath.isKnown(fx)) { "unknown effect $fx" }
+        val (rate, chans) = decodeChannels(src)
+        val ch = chans.size
+        val frames = chans[0].size
+        // One channel at a time, replacing it as it goes: the old array can go before the next is made.
+        if (Dsp.denoiseParams(denoise) != null) for (c in 0 until ch) chans[c] = Dsp.denoise(chans[c], denoise)
+        val pitch = VoiceFxMath.pitchOf(fx)
+        if (pitch != 1f) {
+            val shifted = pitchShift(interleave(chans), rate, ch, pitch, frames)
+            for (c in 0 until ch) chans[c] = FloatArray(frames) { shifted[it * ch + c] / 32768f }
+        }
+        for (c in 0 until ch) {
+            chans[c] = when (fx) {
+                "robot" -> Dsp.robot(chans[c], rate)
+                "echo" -> Dsp.echo(chans[c], rate)
+                "reverb" -> Dsp.reverb(chans[c], rate)
+                else -> chans[c]
+            }
+        }
+        Dsp.limit(chans)
+        encodeAac(out, rate, ch, interleave(chans))
+    }
+
+    /** The decoded file as one float array per channel; the 16-bit copy is gone when this returns. */
+    private fun decodeChannels(src: String): Pair<Int, Array<FloatArray>> {
         val pcm = decode(src)
         val ch = pcm.channels
         val frames = pcm.data.size / ch
-        var chans = Array(ch) { c -> FloatArray(frames) { pcm.data[it * ch + c] / 32768f } }
-        if (Dsp.denoiseParams(denoise) != null) chans = Array(ch) { Dsp.denoise(chans[it], denoise) }
-        val pitch = VoiceFxMath.pitchOf(fx)
-        if (pitch != 1f) {
-            val shifted = pitchShift(interleave(chans), pcm.rate, ch, pitch, frames)
-            chans = Array(ch) { c -> FloatArray(frames) { shifted[it * ch + c] / 32768f } }
-        }
-        chans = when (fx) {
-            "robot" -> Array(ch) { Dsp.robot(chans[it], pcm.rate) }
-            "echo" -> Array(ch) { Dsp.echo(chans[it], pcm.rate) }
-            "reverb" -> Array(ch) { Dsp.reverb(chans[it], pcm.rate) }
-            else -> chans
-        }
-        Dsp.limit(chans)
-        encodeAac(out, pcm.rate, ch, interleave(chans))
+        return pcm.rate to Array(ch) { c -> FloatArray(frames) { pcm.data[it * ch + c] / 32768f } }
     }
 
     private fun interleave(chans: Array<FloatArray>): ShortArray {
