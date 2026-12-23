@@ -46,7 +46,24 @@ class Exporter(private val ctx: Context) {
         fun onError(code: String, message: String)
     }
 
-    companion object { const val MAX_GIF_FRAMES = 300 }
+    companion object {
+        const val MAX_GIF_FRAMES = 300
+
+        /**
+         * What [finish] reports once the copy is saved. Cancel can come while it is being saved (a long
+         * video takes seconds to copy): then nothing is reported and the copy is removed again, so a
+         * cancelled export leaves no video behind (audit 22/12 native #13: it was saved and "done").
+         */
+        internal fun saveOutcome(saved: Map<String, Any?>?, cancelled: Boolean, remove: (String) -> Unit): SaveOutcome {
+            if (cancelled) {
+                (saved?.get("uri") as? String)?.let(remove)
+                return SaveOutcome.CANCELLED
+            }
+            return if (saved != null) SaveOutcome.DONE else SaveOutcome.FAILED
+        }
+    }
+
+    internal enum class SaveOutcome { DONE, FAILED, CANCELLED }
 
     private val main = Handler(Looper.getMainLooper())
     private var transformer: Transformer? = null
@@ -213,14 +230,21 @@ class Exporter(private val ctx: Context) {
                     saved = MediaRepo.saveGif(ctx, gif, durationMs, job.namePrefix)
                     gif.delete()
                 } else {
+                    if (cancelled) { mp4.delete(); return@Thread }
                     saved = MediaRepo.save(ctx, mp4, durationMs, job.namePrefix)
                     mp4.delete()
                 }
+                // Decided on the main thread, where Cancel is handled: no cancel can slip in between.
                 main.post {
-                    if (saved != null) cb.onDone(saved) else cb.onError("save_failed", "Could not save export")
+                    val remove = { uri: String -> Thread { MediaRepo.delete(ctx, Uri.parse(uri)) }.start() }
+                    when (saveOutcome(saved, cancelled, remove)) {
+                        SaveOutcome.DONE -> cb.onDone(saved!!)
+                        SaveOutcome.FAILED -> cb.onError("save_failed", "Could not save export")
+                        SaveOutcome.CANCELLED -> {}
+                    }
                 }
             } catch (e: Exception) {
-                main.post { cb.onError("save_failed", e.message ?: "") }
+                main.post { if (!cancelled) cb.onError("save_failed", e.message ?: "") }
             }
         }, "esr-export-save").start()
     }
