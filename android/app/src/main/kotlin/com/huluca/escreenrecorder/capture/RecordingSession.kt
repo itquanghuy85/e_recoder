@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import com.huluca.escreenrecorder.RecConfig
 import java.io.File
@@ -27,6 +28,16 @@ import java.io.File
  * Pause drops video until the next key frame and stops counting audio frames, so the
  * paused span is cut out of both tracks and they stay in sync.
  */
+/**
+ * True when the video loop, finding no output for a moment, should stop waiting: only after Stop asked
+ * the encoder for its end-of-stream ([eosAskedAtMs] > 0), and only once [VIDEO_EOS_WAIT_MS] went by
+ * without it. Leaving at the first empty poll lost the last frames (audit 22/12 native #11).
+ */
+internal fun videoDrainGivesUp(eosAskedAtMs: Long, nowMs: Long): Boolean =
+    eosAskedAtMs > 0L && nowMs - eosAskedAtMs > VIDEO_EOS_WAIT_MS
+
+internal const val VIDEO_EOS_WAIT_MS = 2_000L
+
 class RecordingSession(
     private val projection: MediaProjection,
     private val cfg: RecConfig,
@@ -151,7 +162,8 @@ class RecordingSession(
                         videoEnc.releaseOutputBuffer(idx, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                     }
-                    idx == MediaCodec.INFO_TRY_AGAIN_LATER -> if (stopping && videoDone) break
+                    idx == MediaCodec.INFO_TRY_AGAIN_LATER ->
+                        if (videoDrainGivesUp(eosAskedAtMs, SystemClock.uptimeMillis())) break
                 }
             }
         } catch (e: Exception) {
@@ -159,7 +171,8 @@ class RecordingSession(
         }
     }
 
-    @Volatile private var videoDone = false
+    /** When Stop asked the encoder for its end-of-stream (uptime ms); 0 while recording. */
+    @Volatile private var eosAskedAtMs = 0L
 
     // ---- audio ----------------------------------------------------------------------------
 
@@ -358,8 +371,8 @@ class RecordingSession(
         if (paused) resume()
         stopping = true
         try { display?.release() } catch (_: Exception) {}
+        eosAskedAtMs = SystemClock.uptimeMillis()
         try { videoEnc.signalEndOfInputStream() } catch (_: Exception) {}
-        videoDone = true
         videoThread?.join(4000)
         audioThread?.join(4000)
         try { videoEnc.stop() } catch (_: Exception) {}
