@@ -2,7 +2,9 @@
 
 Mọi test trong thư mục này chạy trên **máy thật** qua [Maestro CLI](https://maestro.mobile.dev) (bản 2.11.0+, tải từ GitHub chính thức — KHÔNG dùng gói npm có tên `maestro`).
 
-Thiết bị nghiệm thu mặc định: **Oppo CPH2325** (serial `T4E6S8IFU4AQBM8L`, Android 13). Máy phụ Galaxy S25 Ultra (`R5CY6323KMX`) có trong `docs/TESTING.md`.
+Thiết bị nghiệm thu: **Galaxy S25 Ultra** (`R5CY6323KMX`, theo CLAUDE.md). Máy phụ: Oppo CPH2237 (`VCZX4LGQIVVSJNBE`), Oppo CPH2325 (`T4E6S8IFU4AQBM8L`) — xem `docs/TESTING.md`.
+
+Ứng dụng "để chạm thử" (máy tính) khác nhau theo hãng: truyền `-e OTHER_APP=<gói>` (Samsung `com.sec.android.app.popupcalculator` — mặc định ở các flow `ux_*`/`store_*`; Oppo/ColorOS `com.coloros.calculator` — mặc định ở các flow `clean_auto_*`; Google `com.google.android.calculator`).
 
 ## Cách chạy
 

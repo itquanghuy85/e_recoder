@@ -44,7 +44,7 @@ tags:
     timeout: 4000
     optional: true
 - launchApp:
-    appId: com.sec.android.app.popupcalculator
+    appId: ${OTHER_APP || 'com.sec.android.app.popupcalculator'}
     stopApp: false
 - waitForAnimationToEnd:
     timeout: 3000

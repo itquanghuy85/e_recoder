@@ -50,20 +50,20 @@ tags:
     timeout: 4000
     optional: true
 - launchApp:
-    appId: com.sec.android.app.popupcalculator
+    appId: ${OTHER_APP || 'com.sec.android.app.popupcalculator'}
     stopApp: true
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
-    id: "com.sec.android.app.popupcalculator:id/calc_keypad_btn_07"
+    text: "7"
     waitToSettleTimeoutMs: 1
     retryTapIfNoChange: false
 - tapOn:
-    id: "com.sec.android.app.popupcalculator:id/calc_keypad_btn_05"
+    text: "5"
     waitToSettleTimeoutMs: 1
     retryTapIfNoChange: false
 - tapOn:
-    id: "com.sec.android.app.popupcalculator:id/calc_keypad_btn_03"
+    text: "3"
     waitToSettleTimeoutMs: 1
     retryTapIfNoChange: false
 - extendedWaitUntil:
@@ -73,7 +73,7 @@ tags:
 # Really fast: the key 8 three times, 0.45 s apart (three marks, never two full ones at once), then a
 # double tap on 2 (0.1 s apart: one mark).
 - tapOn:
-    id: "com.sec.android.app.popupcalculator:id/calc_keypad_btn_08"
+    text: "8"
     repeat: 3
     delay: 450
 - extendedWaitUntil:
@@ -81,7 +81,7 @@ tags:
     timeout: 2500
     optional: true
 - tapOn:
-    id: "com.sec.android.app.popupcalculator:id/calc_keypad_btn_02"
+    text: "2"
     repeat: 2
     delay: 100
 - extendedWaitUntil:
@@ -89,7 +89,7 @@ tags:
     timeout: 2500
     optional: true
 - tapOn:
-    id: "com.sec.android.app.popupcalculator:id/calc_keypad_btn_01"
+    text: "1"
 - extendedWaitUntil:
     visible: "NEVER_ON_SCREEN_STILL_PAGE"
     timeout: 3000
