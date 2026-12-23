@@ -986,6 +986,13 @@ class AppL10nEn extends AppL10n {
   String get exportError => 'Export failed. Please try again.';
 
   @override
+  String get exportErrorSaveFailed =>
+      'The video could not be saved. The phone may be full: free some space and try again.';
+
+  @override
+  String get exportErrorDetails => 'Technical details';
+
+  @override
   String timelineSummary(
     int segments,
     int markers,

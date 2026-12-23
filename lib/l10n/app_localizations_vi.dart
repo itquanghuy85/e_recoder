@@ -983,6 +983,13 @@ class AppL10nVi extends AppL10n {
   String get exportError => 'Xuất không thành công. Hãy thử lại.';
 
   @override
+  String get exportErrorSaveFailed =>
+      'Không lưu được video. Bộ nhớ máy có thể đã đầy: hãy xoá bớt rồi thử lại.';
+
+  @override
+  String get exportErrorDetails => 'Chi tiết kỹ thuật';
+
+  @override
   String timelineSummary(
     int segments,
     int markers,

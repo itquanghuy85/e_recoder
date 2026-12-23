@@ -431,19 +431,36 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
                       ),
                     ),
                   if (s.phase == ExportPhase.error) ...[
+                    // A plain sentence; the raw code and exception only for whoever opens the details
+                    // (audit 22/12 UI #20).
                     Text(
-                      t.exportError,
+                      s.errorCode == 'save_failed'
+                          ? t.exportErrorSaveFailed
+                          : t.exportError,
                       style: tt.bodyMedium?.copyWith(color: cs.error),
                     ),
                     if (s.errorMessage != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: Space.xs),
-                        child: SelectableText(
-                          '${s.errorCode}: ${s.errorMessage}',
-                          key: const ValueKey('export_error_detail'),
-                          style: tt.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
+                      Theme(
+                        data: Theme.of(
+                          context,
+                        ).copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          key: const ValueKey('export_error_more'),
+                          tilePadding: EdgeInsets.zero,
+                          dense: true,
+                          title: Text(t.exportErrorDetails, style: tt.bodySmall),
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: SelectableText(
+                                '${s.errorCode}: ${s.errorMessage}',
+                                key: const ValueKey('export_error_detail'),
+                                style: tt.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     const SizedBox(height: Space.md),

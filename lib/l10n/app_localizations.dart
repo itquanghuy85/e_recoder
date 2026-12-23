@@ -1879,6 +1879,18 @@ abstract class AppL10n {
   /// **'Xuất không thành công. Hãy thử lại.'**
   String get exportError;
 
+  /// No description provided for @exportErrorSaveFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không lưu được video. Bộ nhớ máy có thể đã đầy: hãy xoá bớt rồi thử lại.'**
+  String get exportErrorSaveFailed;
+
+  /// No description provided for @exportErrorDetails.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chi tiết kỹ thuật'**
+  String get exportErrorDetails;
+
   /// No description provided for @timelineSummary.
   ///
   /// In vi, this message translates to:

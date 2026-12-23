@@ -323,6 +323,8 @@
   "exportRunning": "Exporting {pct}%",
   "exportDone": "Export finished",
   "exportError": "Export failed. Please try again.",
+  "exportErrorSaveFailed": "The video could not be saved. The phone may be full: free some space and try again.",
+  "exportErrorDetails": "Technical details",
   "timelineSummary": "Timeline: {segments} parts, {markers} markers, {texts} texts, {covers} covers, {zooms} zooms",
   "selectMode": "Select",
   "selectedCount": "{n} selected",

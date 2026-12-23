@@ -413,6 +413,8 @@
   },
   "exportDone": "Đã xuất xong",
   "exportError": "Xuất không thành công. Hãy thử lại.",
+  "exportErrorSaveFailed": "Không lưu được video. Bộ nhớ máy có thể đã đầy: hãy xoá bớt rồi thử lại.",
+  "exportErrorDetails": "Chi tiết kỹ thuật",
   "timelineSummary": "Dòng thời gian: {segments} đoạn, {markers} dấu, {texts} chữ, {covers} khối che, {zooms} phóng to",
   "@timelineSummary": {
     "placeholders": {
