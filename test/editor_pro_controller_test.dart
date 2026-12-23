@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:ui' show Color, Rect;
 
 import 'package:e_screen_recorder/core/native_recorder.dart';
@@ -292,6 +294,21 @@ void main() {
       r.fake.nextLoudness = null;
       expect(await r.c.normalizeSelectedVolume(), isFalse);
     });
+  });
+
+  // Audit 22/12 Flutter #7: normalize took the project before measuring each segment (a native call per
+  // segment), so an edit made meanwhile was overwritten.
+  test('an edit made while the loudness is measured is kept', () async {
+    final r = _rig();
+    r.fake.nextLoudness = -28;
+    r.fake.loudnessGate = Completer<void>();
+    final run = r.c.normalizeSelectedVolume();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    r.c.addText(text: 'kept');
+    r.fake.loudnessGate!.complete();
+    expect(await run, isTrue);
+    expect(r.c.project.texts.map((t) => t.text), contains('kept'));
+    expect(r.c.project.segments.first.volume, 2.0);
   });
 
   group('templates and presets (E7)', () {

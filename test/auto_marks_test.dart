@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:e_screen_recorder/features/editor/auto_director.dart';
 import 'package:e_screen_recorder/features/editor/auto_marks_panel.dart';
 import 'package:e_screen_recorder/features/editor/edit_project.dart';
@@ -196,6 +198,25 @@ void main() {
       expect(c.reviewMarks.any((m) => m.id == id), isFalse);
     });
 
+    // Audit 22/12 Flutter #7: the pass took the project before waiting for the still-stretch analysis
+    // (seconds on a long video), so an edit made meanwhile was overwritten when it finished.
+    test('an edit made while the pass runs is kept', () async {
+      final (:c, :fake) = _rig();
+      _twoTouches(fake);
+      fake.idleGate = Completer<void>();
+      final pass = c.directFromTouches(
+        options: const DirectorOptions(pauseMs: 0, idle: true),
+        stepPrefix: 'Step ',
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(fake.calls, contains('analyzeIdle'));
+      c.addText(text: 'kept');
+      fake.idleGate!.complete();
+      await pass;
+      expect(c.project.texts.map((t) => t.text), contains('kept'));
+      expect(c.autoMarks.length, 2);
+    });
+
     test('removing the guessed marks keeps the exact ones, and undo brings them back', () async {
       final (:c, :fake) = _rig();
       _twoTouches(fake);
@@ -228,6 +249,22 @@ void main() {
       // One undo step takes the old, guessed place back.
       c.undo();
       expect(c.estimatedMarkCount, 1);
+    });
+
+    test('a guessed mark deleted while looking again does not come back', () async {
+      final (:c, :fake) = _rig();
+      _twoTouches(fake);
+      await _build(c);
+      final guessed = c.project.markers.last;
+      fake.touchPlaces[9000] = (x: 0.72, y: 0.31);
+      fake.locateGate = Completer<void>();
+      final run = c.relocateEstimatedMarks();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      c.selectedId = guessed.id;
+      c.deleteSelectedOverlay();
+      fake.locateGate!.complete();
+      expect(await run, 0);
+      expect(c.project.markers.any((m) => m.id == guessed.id), isFalse);
     });
 
     test('nothing guessed: looking again does nothing and says so with 0', () async {

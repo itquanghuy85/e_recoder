@@ -89,6 +89,7 @@ class FakeRecorder implements NativeRecorder {
   @override
   Future<List<RawTouch>> locateTouches(String uri, List<int> timesMs) async {
     calls.add('locateTouches:${timesMs.length}');
+    if (locateGate != null) await locateGate!.future;
     return [
       for (final t in timesMs)
         RawTouch(
@@ -189,12 +190,20 @@ class FakeRecorder implements NativeRecorder {
 
   List<({int startMs, int endMs})> idleRanges = [];
 
+  /// When set, analyzeIdle waits for it: lets a test edit while the pass is still running.
+  Completer<void>? idleGate;
+
+  /// When set, loudness and locateTouches wait for it (an edit can be made meanwhile).
+  Completer<void>? loudnessGate;
+  Completer<void>? locateGate;
+
   @override
   Future<List<({int startMs, int endMs})>> analyzeIdle(
     String uri,
     int durationMs,
   ) async {
     calls.add('analyzeIdle');
+    if (idleGate != null) await idleGate!.future;
     return idleRanges;
   }
 
@@ -326,6 +335,7 @@ class FakeRecorder implements NativeRecorder {
   @override
   Future<double?> loudness(String uri, int startMs, int endMs) async {
     calls.add('loudness');
+    if (loudnessGate != null) await loudnessGate!.future;
     return nextLoudness;
   }
 

@@ -244,12 +244,14 @@ class EditorController extends ChangeNotifier {
         placed: events.any((e) => e.hasPosition),
       );
       if (events.isEmpty) return;
+      // The project is taken only after the last wait: an edit made while the still stretches were
+      // being found (seconds on a long video) was overwritten (audit 22/12 Flutter #7).
+      final idle = options.idle
+          ? await native.analyzeIdle(src.sourceUri, src.durationMs)
+          : null;
+      if (_disposed) return;
       var base = _project;
-      if (options.idle) {
-        final ranges = await native.analyzeIdle(src.sourceUri, src.durationMs);
-        if (_disposed) return;
-        base = AutoDirector.speedUpIdle(base, ranges);
-      }
+      if (idle != null) base = AutoDirector.speedUpIdle(base, idle);
       // A new pass replaces the old marks, so marks parked by the review panel are obsolete.
       _turnedOff.clear();
       _apply(
@@ -384,7 +386,10 @@ class EditorController extends ChangeNotifier {
     if (_disposed) return 0;
     var p = _project;
     var found = 0;
-    for (final m in low) {
+    for (final was in low) {
+      // The mark as it is now; one deleted while looking stays deleted (audit 22/12 Flutter #7).
+      final m = p.markers.where((e) => e.id == was.id).firstOrNull;
+      if (m == null) continue;
       final place = places
           .where((r) => r.tMs == m.touchMs && r.hasPosition)
           .firstOrNull;
@@ -1795,18 +1800,27 @@ class EditorController extends ChangeNotifier {
   /// Evens out the volume of the selected segment(s) to a common loudness (-16 dBFS RMS), where the
   /// segment has sound. Returns false when there is nothing to measure.
   Future<bool> normalizeSelectedVolume() async {
-    var next = _project;
-    var any = false;
+    // Measure first (one native call per segment), then put the gains on the project as it is at the
+    // end: taking it before the waits overwrote an edit made meanwhile (audit 22/12 Flutter #7).
+    final src = _project;
+    final gains = <({int i, int startMs, int endMs, double gain})>[];
     for (final i in activeSegments) {
-      final s = _project.segments[i];
+      final s = src.segments[i];
       if (s.isStill || s.reverse) continue;
-      final db = await native.loudness(_project.sourceUri, s.startMs, s.endMs);
+      final db = await native.loudness(src.sourceUri, s.startMs, s.endMs);
       if (db == null) continue;
-      any = true;
       final gain = math.pow(10, (-16 - db) / 20).toDouble();
-      next = next.setAudio(i, volume: gain.clamp(0.1, 2.0));
+      gains.add((i: i, startMs: s.startMs, endMs: s.endMs, gain: gain.clamp(0.1, 2.0)));
     }
-    if (!any || _disposed) return false;
+    if (gains.isEmpty || _disposed) return false;
+    var next = _project;
+    for (final g in gains) {
+      // Only where the segment is still the one measured (not cut or moved meanwhile).
+      if (g.i >= next.segments.length) continue;
+      final now = next.segments[g.i];
+      if (now.startMs != g.startMs || now.endMs != g.endMs) continue;
+      next = next.setAudio(g.i, volume: g.gain);
+    }
     _apply(next, action: EditAction.audio);
     return true;
   }
