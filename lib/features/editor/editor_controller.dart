@@ -251,7 +251,7 @@ class EditorController extends ChangeNotifier {
         base = AutoDirector.speedUpIdle(base, ranges);
       }
       // A new pass replaces the old marks, so marks parked by the review panel are obsolete.
-      _parkedAutoMarks.clear();
+      _turnedOff.clear();
       _apply(
         AutoDirector.fromTouches(base, events, options, stepPrefix: stepPrefix),
         action: EditAction.findTouches,
@@ -295,8 +295,20 @@ class EditorController extends ChangeNotifier {
   int get estimatedMarkCount =>
       _project.markers.where((m) => m.estimated).length;
 
-  /// Marks turned off in the review panel: kept here so the switch can turn them back on.
-  final List<MarkerItem> _parkedAutoMarks = [];
+  /// Every automatic mark the review panel has turned off at some point, by id. Which of them are off
+  /// NOW is read from the project ([_parkedAutoMarks]), so undo and redo cannot leave this list out of
+  /// step: it listed a mark twice after undoing a turn-off and lost it after undoing a turn-on (audit
+  /// 22/12 Flutter #6).
+  final Map<String, MarkerItem> _turnedOff = {};
+
+  /// The marks turned off and still out of the video: the switch can turn them back on.
+  List<MarkerItem> get _parkedAutoMarks {
+    final inVideo = {for (final m in _project.markers) m.id};
+    return [
+      for (final m in _turnedOff.values)
+        if (!inVideo.contains(m.id)) m,
+    ];
+  }
 
   /// Every automatic mark still worth reviewing: the ones in the video, then the ones turned off.
   List<MarkerItem> get reviewMarks =>
@@ -320,28 +332,25 @@ class EditorController extends ChangeNotifier {
   void toggleAutoMark(String id) {
     final m = _project.markers.where((e) => e.id == id).firstOrNull;
     if (m != null) {
-      _parkedAutoMarks.add(m);
+      _turnedOff[id] = m;
       if (selectedId == id) selectedId = null;
       multiMarkerIds.remove(id);
       _apply(_project.removeOverlay(id), action: EditAction.markers);
       return;
     }
-    final i = _parkedAutoMarks.indexWhere((e) => e.id == id);
-    if (i < 0) return;
-    _apply(
-      _project.upsertMarker(_parkedAutoMarks.removeAt(i)),
-      action: EditAction.markers,
-    );
+    final off = _turnedOff[id];
+    if (off == null) return;
+    _apply(_project.upsertMarker(off), action: EditAction.markers);
   }
 
   /// Brings back every mark turned off in the review panel, as one undoable step.
   void restoreParkedMarks() {
-    if (_parkedAutoMarks.isEmpty) return;
+    final parked = _parkedAutoMarks;
+    if (parked.isEmpty) return;
     var p = _project;
-    for (final m in _parkedAutoMarks) {
+    for (final m in parked) {
       p = p.upsertMarker(m);
     }
-    _parkedAutoMarks.clear();
     _apply(p, action: EditAction.markers);
   }
 
@@ -352,6 +361,7 @@ class EditorController extends ChangeNotifier {
     final ids = {for (final m in gone) m.id};
     if (selectedId != null && ids.contains(selectedId)) selectedId = null;
     multiMarkerIds.removeAll(ids);
+    _turnedOff.removeWhere((id, _) => ids.contains(id));
     _apply(
       _project.copyWith(
         markers: _project.markers.where((m) => !ids.contains(m.id)).toList(),
@@ -1451,6 +1461,8 @@ class EditorController extends ChangeNotifier {
     final id = selectedId;
     if (id == null) return;
     selectedId = null;
+    // Deleted by hand: not something the review panel should offer to turn back on.
+    _turnedOff.remove(id);
     _apply(_project.removeOverlay(id), action: EditAction.edit);
   }
 

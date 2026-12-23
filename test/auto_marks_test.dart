@@ -157,6 +157,45 @@ void main() {
       expect(c.project.markers.any((m) => m.id == id), isTrue);
     });
 
+    // Audit 22/12 Flutter #6: the list of marks turned off lived outside undo. Undo of a turn-off listed
+    // the mark twice; undo of a turn-on lost it from both the video and the list.
+    test('undo and redo keep the turned-off list in step', () async {
+      final (:c, :fake) = _rig();
+      _twoTouches(fake);
+      await _build(c);
+      final id = c.autoMarks.last.id;
+
+      c.toggleAutoMark(id); // off
+      c.undo(); // back in the video
+      expect(c.parkedAutoMarkCount, 0);
+      expect(c.reviewMarks.where((m) => m.id == id).length, 1);
+      c.redo(); // off again
+      expect(c.parkedAutoMarkCount, 1);
+      expect(c.reviewMarks.where((m) => m.id == id).length, 1);
+
+      c.toggleAutoMark(id); // on
+      expect(c.parkedAutoMarkCount, 0);
+      c.undo(); // off again: still listed so it can come back
+      expect(c.project.markers.any((m) => m.id == id), isFalse);
+      expect(c.parkedAutoMarkCount, 1);
+      expect(c.reviewMarks.where((m) => m.id == id).length, 1);
+      c.toggleAutoMark(id);
+      expect(c.project.markers.any((m) => m.id == id), isTrue);
+    });
+
+    test('a mark deleted by hand is not offered as turned off', () async {
+      final (:c, :fake) = _rig();
+      _twoTouches(fake);
+      await _build(c);
+      final id = c.autoMarks.last.id;
+      c.toggleAutoMark(id);
+      c.toggleAutoMark(id);
+      c.selectedId = id;
+      c.deleteSelectedOverlay();
+      expect(c.parkedAutoMarkCount, 0);
+      expect(c.reviewMarks.any((m) => m.id == id), isFalse);
+    });
+
     test('removing the guessed marks keeps the exact ones, and undo brings them back', () async {
       final (:c, :fake) = _rig();
       _twoTouches(fake);
