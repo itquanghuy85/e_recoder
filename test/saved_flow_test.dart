@@ -65,10 +65,13 @@ void main() {
     await tester.pumpAndSettle();
     fake.controller.add(saved());
     fake.controller.add(RecStateEvent(RecPhase.idle, 0));
-    for (var i = 0; i < 40; i++) {
+    // The message shows for a few seconds (then goes by itself): it must have been there.
+    var shown = false;
+    for (var i = 0; i < 40 && !shown; i++) {
       await tester.pump(const Duration(milliseconds: 500));
+      shown = find.textContaining('Thư viện đang cập nhật').evaluate().isNotEmpty;
     }
-    expect(find.textContaining('Thư viện đang cập nhật'), findsOneWidget);
+    expect(shown, isTrue);
   });
 
   testWidgets('the library cannot be read: still says the video is saved', (
@@ -80,10 +83,13 @@ void main() {
     fake.listFails = true;
     fake.controller.add(saved());
     fake.controller.add(RecStateEvent(RecPhase.idle, 0));
-    for (var i = 0; i < 40; i++) {
+    // The message shows for a few seconds (then goes by itself): it must have been there.
+    var shown = false;
+    for (var i = 0; i < 40 && !shown; i++) {
       await tester.pump(const Duration(milliseconds: 500));
+      shown = find.textContaining('Thư viện đang cập nhật').evaluate().isNotEmpty;
     }
-    expect(find.textContaining('Thư viện đang cập nhật'), findsOneWidget);
+    expect(shown, isTrue);
     expect(tester.takeException(), isNull);
   });
 

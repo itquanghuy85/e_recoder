@@ -164,8 +164,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         SnackBar(
           content: Text(msg),
           action: action,
-          // With an action Flutter keeps a snack bar until closed by hand: let it go like the rest.
+          // With an action Flutter keeps a snack bar until closed by hand: let it go, after a little
+          // longer than a plain message so there is time to reach the button.
           persist: false,
+          duration: Duration(seconds: action == null ? 4 : 8),
           // Float above the profile card + record button so the primary action stays reachable.
           margin: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, 190),
         ),
