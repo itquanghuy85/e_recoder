@@ -6,7 +6,6 @@ import 'package:e_screen_recorder/features/editor/editor_math.dart';
 import 'package:e_screen_recorder/features/editor/project_store.dart';
 import 'package:e_screen_recorder/features/marker/marker_spec.dart';
 import 'package:e_screen_recorder/features/marker/marker_timing.dart';
-import 'package:flutter/painting.dart' show Color;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
