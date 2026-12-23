@@ -239,7 +239,7 @@ class RecorderController extends Notifier<RecorderState> {
         ];
         final events = TouchClassifier.classify(placed);
         diag(
-      'autoMarks heard=${heard.length} placed='
+          'autoMarks heard=${heard.length} placed='
           '${placed.where((p) => p.x != null).length} events=${events.length}',
         );
         if (events.isNotEmpty) {
@@ -342,30 +342,38 @@ class RecorderController extends Notifier<RecorderState> {
     final d = await _native.displayInfo();
     final plan = s.plan(d.width, d.height);
     final aligned = await _native.alignedSize(plan.width, plan.height);
-    final ok = await _native.start(
-      StartRequest(
-        width: aligned.width,
-        height: aligned.height,
-        dpi: d.dpi,
-        fps: s.fps,
-        bitrate: plan.bitrate,
-        mic: s.mic,
-        system: s.system,
-        countdown: countdown,
-        floatingBar: floatingBar,
-        markerHoldMs: mk.holdMs,
-        markerAutoExit: mk.autoExit,
-        markerExitDelayMs: mk.exitDelayMs,
-        markerColor: mk.color,
-        markerThickness: mk.thickness,
-        markerTool: mk.tool.wire,
-        markMode: mk.mode.name,
-        markCorner: mk.corner,
-        armShake: mk.armShake,
-        watchTouches:
-            mk.mode == MarkMode.clean && mk.touchSource == TouchSource.auto,
-      ),
-    );
+    final bool ok;
+    try {
+      ok = await _native.start(
+        StartRequest(
+          width: aligned.width,
+          height: aligned.height,
+          dpi: d.dpi,
+          fps: s.fps,
+          bitrate: plan.bitrate,
+          mic: s.mic,
+          system: s.system,
+          countdown: countdown,
+          floatingBar: floatingBar,
+          markerHoldMs: mk.holdMs,
+          markerAutoExit: mk.autoExit,
+          markerExitDelayMs: mk.exitDelayMs,
+          markerColor: mk.color,
+          markerThickness: mk.thickness,
+          markerTool: mk.tool.wire,
+          markMode: mk.mode.name,
+          markCorner: mk.corner,
+          armShake: mk.armShake,
+          watchTouches:
+              mk.mode == MarkMode.clean && mk.touchSource == TouchSource.auto,
+        ),
+      );
+    } catch (e) {
+      // A native failure must end in the "could not start" message, not an exception the record
+      // button swallows (nothing happened on screen).
+      diag('start failed: $e');
+      return StartResult.error;
+    }
     return ok ? StartResult.ok : StartResult.declined;
   }
 

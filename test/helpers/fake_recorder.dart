@@ -25,6 +25,12 @@ class FakeRecorder implements NativeRecorder {
   bool overlayGranted = true;
   bool consent = true;
 
+  /// Makes [start] throw like a native failure (projection refused by the system, service error).
+  bool startThrows = false;
+
+  /// What [freeSpace] reports (bytes; -1 = unknown).
+  int freeBytes = 10 * 1024 * 1024 * 1024;
+
   @override
   Stream<RecEvent> get events => controller.stream;
 
@@ -43,6 +49,7 @@ class FakeRecorder implements NativeRecorder {
   Future<bool> start(StartRequest r) async {
     calls.add('start');
     lastRequest = r;
+    if (startThrows) throw PlatformException(code: 'start_failed');
     if (consent) controller.add(RecStateEvent(RecPhase.recording, 0));
     return consent;
   }
@@ -117,7 +124,7 @@ class FakeRecorder implements NativeRecorder {
   Future<({int width, int height})> alignedSize(int width, int height) async =>
       (width: width, height: height);
   @override
-  Future<int> freeSpace() async => 10 * 1024 * 1024 * 1024;
+  Future<int> freeSpace() async => freeBytes;
   @override
   Future<List<MediaEntry>> listMedia() async {
     // A phone whose MediaStore rejects the query (the "Invalid column frame_rate" case).
