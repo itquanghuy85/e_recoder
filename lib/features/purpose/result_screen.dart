@@ -433,13 +433,20 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
             key: const ValueKey('result_taps_hint'),
             margin: EdgeInsets.zero,
             child: Padding(
-              padding: const EdgeInsets.all(Space.sm),
+              // #15: smaller text and a compact button, so the note takes less of the preview's height.
+              padding: const EdgeInsets.symmetric(
+                horizontal: Space.sm,
+                vertical: Space.xs,
+              ),
               child: Row(
                 children: [
-                  Icon(Icons.touch_app_outlined, color: c.tertiary),
+                  Icon(Icons.touch_app_outlined, size: 20, color: c.tertiary),
                   const SizedBox(width: Space.sm),
-                  Expanded(child: Text(t.resultTapsHint, style: tt.bodyMedium)),
+                  Expanded(child: Text(t.resultTapsHint, style: tt.bodySmall)),
                   TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
                     key: const ValueKey('result_taps_how'),
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -454,24 +461,46 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
           ),
         ],
         const SizedBox(height: Space.sm),
-        Wrap(
-          spacing: Space.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(t.exportQuality, style: tt.bodyMedium),
-            for (final q in ExportQuality.values)
-              Semantics(
-                identifier: 'result_quality_${q.name}',
-                child: ChoiceChip(
-                  key: ValueKey('result_quality_${q.name}'),
-                  label: Text(_qualityLabel(t, q)),
-                  selected: _quality == q,
-                  onSelected: busy
-                      ? null
-                      : (_) => setState(() => _quality = q),
+        // #15: the label sat in the same Wrap and "480p" fell to a second row at a large font. The
+        // label is a line of its own now and the four choices share one row, each a quarter wide;
+        // they grow with the system font only up to 1.2x and a label still too wide scales down.
+        Text(
+          t.exportQuality,
+          style: tt.bodySmall?.copyWith(color: c.onSurfaceVariant),
+        ),
+        const SizedBox(height: Space.xs),
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.2,
+          child: Row(
+            children: [
+              for (final q in ExportQuality.values) ...[
+                if (q != ExportQuality.values.first)
+                  const SizedBox(width: Space.xs),
+                Expanded(
+                  child: Semantics(
+                    identifier: 'result_quality_${q.name}',
+                    child: ChoiceChip(
+                      key: ValueKey('result_quality_${q.name}'),
+                      showCheckmark: false,
+                      labelPadding: EdgeInsets.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+                      label: SizedBox(
+                        width: double.infinity,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(_qualityLabel(t, q)),
+                        ),
+                      ),
+                      selected: _quality == q,
+                      onSelected: busy
+                          ? null
+                          : (_) => setState(() => _quality = q),
+                    ),
+                  ),
                 ),
-              ),
-          ],
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: Space.sm),
         Semantics(
@@ -479,7 +508,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
           child: FilledButton(
             key: const ValueKey('result_export'),
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(64),
+              minimumSize: const Size.fromHeight(56),
             ),
             onPressed: _phase == _Phase.idle || _phase == _Phase.error
                 ? _exportNow

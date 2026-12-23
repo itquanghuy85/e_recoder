@@ -511,6 +511,30 @@ void main() {
       expect(find.byKey(const ValueKey('result_export')), findsOneWidget);
     });
 
+    // #15 (audit 22/12): on an Oppo (423 dp wide, system font 135 %) "480p" dropped to a second row
+    // and took height from the preview.
+    testWidgets(
+      'the four qualities stay on one row at 135 % text, 423 dp wide',
+      (tester) async {
+        await open(tester, {'purpose': Purpose.tutorial.index});
+        tester.view.physicalSize = const Size(423 * 2.55, 941 * 2.55);
+        tester.view.devicePixelRatio = 2.55;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+        final ys = {
+          for (final q in ['original', 'p1080', 'p720', 'p480'])
+            tester
+                .getTopLeft(find.byKey(ValueKey('result_quality_$q')))
+                .dy
+                .round(),
+        };
+        expect(ys.length, 1, reason: 'rows at $ys');
+      },
+    );
+
     testWidgets('Record again goes back to the recorder', (tester) async {
       await open(tester, {'purpose': Purpose.plain.index});
       await tester.tap(find.byKey(const ValueKey('result_back')));
