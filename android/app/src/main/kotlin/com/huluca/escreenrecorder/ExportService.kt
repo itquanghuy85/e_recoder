@@ -54,6 +54,9 @@ class ExportService : Service() {
         exporter = ex
         ex.start(job, object : Exporter.Callback {
             override fun onProgress(fraction: Float) {
+                // A late tick from an export that already ended (or was replaced) must not bring the
+                // ongoing progress notification back: nothing would remove it again.
+                if (exporter !== ex) return
                 RecorderBus.emit(mapOf("type" to "exportProgress", "value" to fraction.toDouble()))
                 val now = System.currentTimeMillis()
                 if (now - lastNotifyAt > 700) {
@@ -63,22 +66,30 @@ class ExportService : Service() {
             }
 
             override fun onDone(result: Map<String, Any?>) {
+                if (exporter !== ex) return
                 RecorderBus.emit(result + ("type" to "exportDone"))
                 finish(buildResult(R.string.export_notif_done))
             }
 
             override fun onError(code: String, message: String) {
+                if (exporter !== ex) return
                 RecorderBus.emit(mapOf("type" to "exportError", "code" to code, "message" to message))
                 finish(buildResult(R.string.export_notif_failed))
             }
         })
     }
 
-    /** Ends the foreground state but leaves a normal notification behind that says how it went. */
-    private fun finish(done: Notification) {
+    /**
+     * Ends the foreground state and removes the progress notification, then leaves a normal one behind
+     * that says how it went. The result has its own id: updating the detached progress notification in
+     * place was seen to be dropped on ColorOS, which left "Exporting 99%" stuck in the shade for good.
+     */
+    internal fun finish(done: Notification) {
         exporter = null
-        stopForeground(STOP_FOREGROUND_DETACH)
-        notify(done)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.cancel(NOTIF_ID)
+        nm.notify(RESULT_ID, done)
         stopSelf()
     }
 
@@ -89,7 +100,7 @@ class ExportService : Service() {
         )
     }
 
-    private fun goForeground(n: Notification) {
+    internal fun goForeground(n: Notification) {
         // The type must be one the manifest declares; media processing exists from Android 15.
         val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
         else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
@@ -141,6 +152,7 @@ class ExportService : Service() {
         const val ACTION_CANCEL = "esr.export.cancel"
         const val CHANNEL = "esr_export"
         const val NOTIF_ID = 4202
+        const val RESULT_ID = 4203
 
         /** The job waiting for the service to start (one at a time). */
         @Volatile var pending: ExportJob? = null
