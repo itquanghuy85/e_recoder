@@ -358,7 +358,7 @@ abstract class AppL10n {
   /// No description provided for @recordingHint.
   ///
   /// In vi, this message translates to:
-  /// **'Mở ứng dụng bạn muốn quay. Bấm chấm nhỏ ở góc để đánh dấu chỗ sắp bấm; nhấn giữ chấm để mở thanh điều khiển.'**
+  /// **'Mở ứng dụng bạn muốn quay. Bấm chấm nhỏ ở góc để đánh dấu chỗ sắp bấm; bấm giữ chấm để mở thanh điều khiển.'**
   String get recordingHint;
 
   /// No description provided for @recordingHintNoBar.
@@ -4036,7 +4036,7 @@ abstract class AppL10n {
   /// No description provided for @readyOverlaySub.
   ///
   /// In vi, this message translates to:
-  /// **'Để hiện nút dừng, đếm ngược và nghe lần bấm khi bạn đang ở app khác.'**
+  /// **'Để hiện nút dừng, đếm ngược và nghe lần bấm khi bạn đang ở ứng dụng khác.'**
   String get readyOverlaySub;
 
   /// No description provided for @readyNotif.

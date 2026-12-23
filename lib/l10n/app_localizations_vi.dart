@@ -148,7 +148,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get recordingHint =>
-      'Mở ứng dụng bạn muốn quay. Bấm chấm nhỏ ở góc để đánh dấu chỗ sắp bấm; nhấn giữ chấm để mở thanh điều khiển.';
+      'Mở ứng dụng bạn muốn quay. Bấm chấm nhỏ ở góc để đánh dấu chỗ sắp bấm; bấm giữ chấm để mở thanh điều khiển.';
 
   @override
   String get recordingHintNoBar =>
@@ -2141,7 +2141,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get readyOverlaySub =>
-      'Để hiện nút dừng, đếm ngược và nghe lần bấm khi bạn đang ở app khác.';
+      'Để hiện nút dừng, đếm ngược và nghe lần bấm khi bạn đang ở ứng dụng khác.';
 
   @override
   String get readyNotif => 'Thông báo (không bắt buộc)';
