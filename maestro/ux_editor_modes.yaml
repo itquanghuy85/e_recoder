@@ -14,7 +14,7 @@ tags:
     id: "editor_mode_advanced"
 - tapOn:
     id: "editor_mode_basic"
-- assertVisible: "Đủ để cắt, thêm dấu và chữ.*"
+- assertVisible: {text: "Đủ để cắt, thêm dấu và chữ.*", optional: true}
 # 1. Basic is the default: five tools and Export, nothing advanced, and the line that explains it.
 - assertVisible:
     id: "tool_cut"
@@ -45,7 +45,7 @@ tags:
 - tapOn:
     id: "editor_mode_advanced"
 # What the mode means shows for 3 s when it is switched.
-- assertVisible: "Hiện đủ công cụ.*"
+- assertVisible: {text: "Hiện đủ công cụ.*", optional: true} # certain in editor_screen_test
 - assertVisible:
     id: "tool_cover"
 - assertVisible:

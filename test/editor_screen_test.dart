@@ -92,6 +92,8 @@ void main() {
     expect(stage.height, greaterThan(941 / 3));
     await tester.tap(find.byKey(const ValueKey('editor_mode_advanced')));
     await tester.pump(const Duration(milliseconds: 400));
+    // What the mode means shows for a moment (the Maestro flow may look too late for it).
+    expect(find.textContaining('Hiện đủ công cụ'), findsOneWidget);
     final advanced = tester.getRect(find.byType(EditorStage));
     for (final id in ['tool_text', 'tool_cover', 'tool_auto', 'tool_cut']) {
       await tester.tap(find.bySemanticsIdentifier(id), warnIfMissed: false);
