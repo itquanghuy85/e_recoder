@@ -505,6 +505,14 @@ void main() {
       // what to do with it, right here
       expect(find.byKey(const ValueKey('result_share')), findsOneWidget);
       expect(find.byKey(const ValueKey('result_view')), findsOneWidget);
+      // another quality is another video: Export is offered again (it stayed grey)
+      await tester.tap(find.byKey(const ValueKey('result_quality_p720')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('result_share')), findsNothing);
+      final export = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('result_export')),
+      );
+      expect(export.onPressed, isNotNull);
     });
 
     testWidgets('an export in progress can be cancelled', (tester) async {

@@ -195,4 +195,19 @@ void main() {
     await d.tick();
     expect(c.outMs, 9040);
   });
+
+  testWidgets('tapping another clip brings the playhead to its near edge', (tester) async {
+    c = make();
+    c.seekOut(5000);
+    c.split();
+    c.seekOut(6000);
+    final box = await pump(tester);
+    // the first clip ends 1 s (left) of the playhead
+    final edge = find.byType(EditorTimeline);
+    final px = tester.state<EditorTimelineState>(edge).pxPerMs;
+    await tester.tapAt(Offset(box.center.dx - 1500 * px, box.top + video));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(c.selectedSegment, 0);
+    expect(c.outMs, 4999);
+  });
 }

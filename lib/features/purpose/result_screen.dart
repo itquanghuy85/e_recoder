@@ -224,6 +224,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
   Future<void> _edit() async {
     _driver?.pause();
+    final before = _ctl?.project.encode();
     // Closing a controller saves its edit. This one has not changed anything, so closing it now is
     // harmless; closing it after the editor, it would save the old edit over the person's changes.
     _disposePreview();
@@ -240,6 +241,20 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     if (!mounted) return;
     setState(() => _playerFailed = false);
     await _initPreview();
+    if (!mounted) return;
+    final after = _ctl?.project.encode();
+    if (before == null || after == null || before != after) {
+      setState(_forgetExport);
+    }
+  }
+
+  /// What was exported no longer matches the choices on the screen: offer "Export" again. It stayed grey
+  /// after an edit, and Share sent the video without the changes.
+  void _forgetExport() {
+    if (_phase != _Phase.done && _phase != _Phase.error) return;
+    _phase = _Phase.idle;
+    _exported = null;
+    _exportedName = null;
   }
 
   void _disposePreview() {
@@ -501,7 +516,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                       selected: _quality == q,
                       onSelected: busy
                           ? null
-                          : (_) => setState(() => _quality = q),
+                          : (_) => setState(() {
+                              if (_quality != q) _forgetExport();
+                              _quality = q;
+                            }),
                     ),
                   ),
                 ),

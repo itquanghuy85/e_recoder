@@ -244,6 +244,14 @@ class EditorTimelineState extends State<EditorTimeline> {
         ),
       );
     }
+    // The footage under it was cut away: it never shows, and its chip was a sliver stuck on the cut that
+    // caught the touches meant for the clips. It is still in the edit (it returns with the footage).
+    chips.removeWhere(
+      (e) =>
+          e.kind != _Kind.segment &&
+          e.startOut == e.endOut &&
+          e.id != c.selectedId,
+    );
     final total = p.outDurationMs;
     for (final pip in p.pips) {
       chips.add(
@@ -606,6 +614,15 @@ class EditorTimelineState extends State<EditorTimeline> {
           !c.playing &&
           (c.outMs < ch.startOut || c.outMs >= ch.endOut)) {
         c.seekOut(ch.startOut);
+      }
+      // Same for a clip: the tools work on the clip under the playhead, so with the playhead left in
+      // another one the first step or scrub moved the choice back there.
+      if (ch.kind == _Kind.segment && !c.playing && !c.multiSelect) {
+        if (c.outMs < ch.startOut) {
+          c.seekOut(ch.startOut);
+        } else if (c.outMs >= ch.endOut) {
+          c.seekOut(math.max(ch.startOut, ch.endOut - 1));
+        }
       }
       return;
     }

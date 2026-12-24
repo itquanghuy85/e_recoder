@@ -144,41 +144,10 @@ class EditorTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = AppL10n.of(context);
-    final cs = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          identifier: 'tools_toggle',
-          button: true,
-          label: collapsed ? t.toolsShow : t.toolsHide,
-          child: InkWell(
-            onTap: onToggleCollapsed,
-            child: SizedBox(
-              height: 44,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(toolIcon(tool), size: 16, color: cs.onSurfaceVariant),
-                  const SizedBox(width: Space.sm),
-                  Text(
-                    collapsed
-                        ? '${toolLabel(t, tool)} · ${t.toolsShow}'
-                        : t.toolsHide,
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                  Icon(
-                    collapsed ? Icons.expand_less : Icons.expand_more,
-                    size: 20,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        _utilityRow(context),
         if (!collapsed) ...[
           // Every tool shown is one tap away: no hidden sideways scrolling.
           _toolRow(context, [
@@ -189,16 +158,15 @@ class EditorTools extends StatelessWidget {
             _toolRow(context, [
               for (final e in advancedTools) _tab(context, e),
             ]),
-          _modeRow(context),
           const Divider(),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              // A fifth of the screen: the preview above gets the rest (the panel scrolls).
-              maxHeight: (MediaQuery.sizeOf(context).height * 0.19).clamp(
-                140.0,
-                210.0,
-              ),
+          // A fifth of the screen for every tool: with a height of its own per tool, the picture and the
+          // timeline jumped at each change of tool or selection (the panel scrolls).
+          SizedBox(
+            height: (MediaQuery.sizeOf(context).height * 0.21).clamp(
+              140.0,
+              210.0,
             ),
+            width: double.infinity,
             // A new tool or a new selection opens its panel at the top: the scroll of the previous panel
             // would otherwise hide the first controls (e.g. the text of a speech bubble).
             child: ListenableBuilder(
@@ -303,7 +271,7 @@ class EditorTools extends StatelessWidget {
               label,
               maxLines: 1,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontSize: 10,
+                fontSize: 11,
                 color: selected ? cs.onSurface : cs.onSurfaceVariant,
               ),
             ),
@@ -349,54 +317,96 @@ class EditorTools extends StatelessWidget {
     );
   }
 
-  /// Basic / Advanced, with a line under them saying what each means. The line has the full width and
-  /// wraps instead of being cut (#13: beside the chips, at a 135 % system font, it lost its end). The
-  /// row grows with the system font only up to 1.15x, like the tool rows above it. The choice is
-  /// remembered by the screen.
-  Widget _modeRow(BuildContext context) {
+  /// One row for what used to take three (hide the tools, Basic / Advanced with its explanation, select
+  /// several): that height goes to the picture. The explanation shows for a moment when the mode is
+  /// switched. The row grows with the system font only up to 1.15x, like the tool rows under it.
+  Widget _utilityRow(BuildContext context) {
     final t = AppL10n.of(context);
-    final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
+    Widget mode(bool adv) => Semantics(
+      identifier: adv ? 'editor_mode_advanced' : 'editor_mode_basic',
+      child: ChoiceChip(
+        key: ValueKey(adv ? 'editor_mode_advanced' : 'editor_mode_basic'),
+        label: Text(adv ? t.editorModeAdvanced : t.editorModeBasic),
+        showCheckmark: false,
+        selected: advanced == adv,
+        visualDensity: VisualDensity.compact,
+        onSelected: (_) => onAdvanced?.call(adv),
+      ),
+    );
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.15,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Semantics(
-                  identifier: 'editor_mode_basic',
-                  child: ChoiceChip(
-                    key: const ValueKey('editor_mode_basic'),
-                    label: Text(t.editorModeBasic),
-                    selected: !advanced,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) => onAdvanced?.call(false),
-                  ),
-                ),
+        padding: const EdgeInsets.only(left: Space.md),
+        child: SizedBox(
+          height: 48,
+          child: Row(
+            children: [
+              if (!collapsed) ...[
+                mode(false),
                 const SizedBox(width: Space.xs),
-                Semantics(
-                  identifier: 'editor_mode_advanced',
-                  child: ChoiceChip(
-                    key: const ValueKey('editor_mode_advanced'),
-                    label: Text(t.editorModeAdvanced),
-                    selected: advanced,
-                    visualDensity: VisualDensity.compact,
-                    onSelected: (_) => onAdvanced?.call(true),
+                mode(true),
+                const Spacer(),
+                ListenableBuilder(
+                  listenable: controller,
+                  builder: (context, _) => Semantics(
+                    identifier: 'timeline_multi',
+                    child: IconButton(
+                      tooltip: t.editMultiSelect,
+                      isSelected: controller.multiSelect,
+                      onPressed: () =>
+                          controller.setMultiSelect(!controller.multiSelect),
+                      icon: const Icon(Icons.library_add_check_outlined),
+                      selectedIcon: Icon(
+                        Icons.library_add_check,
+                        color: cs.tertiary,
+                      ),
+                    ),
                   ),
                 ),
               ],
-            ),
-            Text(
-              advanced ? t.editorModeHintAdvanced : t.editorModeHintBasic,
-              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
-          ],
+              _toggle(context),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _toggle(BuildContext context) {
+    final t = AppL10n.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final button = Semantics(
+      identifier: 'tools_toggle',
+      button: true,
+      label: collapsed ? t.toolsShow : t.toolsHide,
+      child: collapsed
+          ? InkWell(
+              onTap: onToggleCollapsed,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(toolIcon(tool), size: 16, color: cs.onSurfaceVariant),
+                  const SizedBox(width: Space.sm),
+                  Flexible(
+                    child: Text(
+                      '${toolLabel(t, tool)} · ${t.toolsShow}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                  Icon(Icons.expand_less, size: 20, color: cs.onSurfaceVariant),
+                ],
+              ),
+            )
+          : IconButton(
+              onPressed: onToggleCollapsed,
+              icon: const Icon(Icons.expand_more),
+            ),
+    );
+    return collapsed ? Expanded(child: button) : button;
   }
 }
 
@@ -416,7 +426,7 @@ Widget editorSlider({
   final tt = Theme.of(context).textTheme;
   return Row(
     children: [
-      SizedBox(width: 76, child: Text(label, style: tt.labelLarge)),
+      SizedBox(width: 92, child: Text(label, style: tt.labelLarge)),
       Expanded(
         child: Semantics(
           identifier: id,
@@ -462,6 +472,17 @@ Widget inspectorHeader(BuildContext context, EditorController c, String title) {
           icon: const Icon(Icons.delete_outline),
         ),
       ),
+      // Back to the list where another one is added: until now only a tap on an empty spot did it.
+      Semantics(
+        identifier: 'overlay_done',
+        child: TextButton(
+          onPressed: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            c.select(null);
+          },
+          child: Text(t.cropDone),
+        ),
+      ),
     ],
   );
 }
@@ -480,6 +501,16 @@ class _CutPanel extends StatelessWidget {
     final p = c.project;
     final many = c.activeSegments.length;
     final canDelete = many < p.segments.length;
+    void say(String text) => ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    // A cut that cannot be made says why instead of doing nothing.
+    void tryCut(bool Function() cut) {
+      final i = p.segmentAtOut(c.outMs);
+      final still = i >= 0 && p.segments[i].isStill;
+      if (!cut()) say(still ? t.cutStill : t.cutTooClose);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -490,7 +521,7 @@ class _CutPanel extends StatelessWidget {
             Semantics(
               identifier: 'cut_split',
               child: FilledButton.tonalIcon(
-                onPressed: c.split,
+                onPressed: () => tryCut(c.split),
                 icon: const Icon(Icons.vertical_split),
                 label: Text(t.splitHere),
               ),
@@ -502,9 +533,27 @@ class _CutPanel extends StatelessWidget {
                   foregroundColor: cs.error,
                   side: BorderSide(color: cs.error),
                 ),
-                onPressed: canDelete ? c.deleteSelectedSegment : null,
+                onPressed: canDelete
+                    ? c.deleteSelectedSegment
+                    : () => say(t.cutOnlyOne),
                 icon: const Icon(Icons.delete_outline),
                 label: Text(t.deleteSegment),
+              ),
+            ),
+            Semantics(
+              identifier: 'cut_trim_before',
+              child: OutlinedButton.icon(
+                onPressed: () => tryCut(() => c.trimAtPlayhead(before: true)),
+                icon: const Icon(Icons.first_page),
+                label: Text(t.cutBefore),
+              ),
+            ),
+            Semantics(
+              identifier: 'cut_trim_after',
+              child: OutlinedButton.icon(
+                onPressed: () => tryCut(() => c.trimAtPlayhead(before: false)),
+                icon: const Icon(Icons.last_page),
+                label: Text(t.cutAfter),
               ),
             ),
             Semantics(
@@ -1069,14 +1118,6 @@ class _MarkerPanel extends StatelessWidget {
       children: [
         if (c.project.markers.length > 1) _MarkerBatch(c: c),
         inspectorHeader(context, c, t.toolMarker),
-        MarkerInspector(
-          spec: sel.spec,
-          onChanged: (s) => c.updateMarker(sel.copyWith(spec: s)),
-          onSlideStart: c.beginGesture,
-          onSliding: (s) =>
-              c.updateMarker(sel.copyWith(spec: s), record: false),
-          onSlideEnd: c.flush,
-        ),
         editorSlider(
           context: context,
           c: c,
@@ -1087,6 +1128,14 @@ class _MarkerPanel extends StatelessWidget {
           onChanged: (v) =>
               c.updateMarker(sel.copyWith(holdMs: v.round()), record: false),
           fmt: editorSecs,
+        ),
+        MarkerInspector(
+          spec: sel.spec,
+          onChanged: (s) => c.updateMarker(sel.copyWith(spec: s)),
+          onSlideStart: c.beginGesture,
+          onSliding: (s) =>
+              c.updateMarker(sel.copyWith(spec: s), record: false),
+          onSlideEnd: c.flush,
         ),
       ],
     );
@@ -1313,6 +1362,19 @@ class _TextPanelState extends State<_TextPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         inspectorHeader(context, c, t.toolText),
+        editorSlider(
+          context: context,
+          c: c,
+          label: t.clipLength,
+          value: len,
+          min: 500,
+          max: 15000,
+          onChanged: (v) => c.updateText(
+            sel.copyWith(endMs: sel.startMs + v.round()),
+            record: false,
+          ),
+          fmt: editorSecs,
+        ),
         Semantics(
           identifier: 'text_field',
           child: TextField(
@@ -1323,6 +1385,14 @@ class _TextPanelState extends State<_TextPanel> {
               labelText: t.textField,
               border: const OutlineInputBorder(),
             ),
+            // The words a new text starts with are there to be replaced, not deleted letter by letter.
+            onTap: () {
+              if (_ctl.text != t.textDefault) return;
+              _ctl.selection = TextSelection(
+                baseOffset: 0,
+                extentOffset: _ctl.text.length,
+              );
+            },
             onChanged: (v) =>
                 c.updateText(sel.copyWith(text: v), record: false),
             onEditingComplete: c.flush,
@@ -1355,19 +1425,6 @@ class _TextPanelState extends State<_TextPanel> {
           max: 60,
           onChanged: (v) => c.updateText(sel.copyWith(sizeU: v), record: false),
           fmt: (v) => v.round().toString(),
-        ),
-        editorSlider(
-          context: context,
-          c: c,
-          label: t.clipLength,
-          value: len,
-          min: 500,
-          max: 15000,
-          onChanged: (v) => c.updateText(
-            sel.copyWith(endMs: sel.startMs + v.round()),
-            record: false,
-          ),
-          fmt: editorSecs,
         ),
         TextStyleControls(c: c, item: sel),
       ],
@@ -1460,6 +1517,19 @@ class _CoverPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         inspectorHeader(context, c, t.toolCover),
+        editorSlider(
+          context: context,
+          c: c,
+          label: t.clipLength,
+          value: len,
+          min: 500,
+          max: 30000,
+          onChanged: (v) => c.updateCover(
+            sel.copyWith(endMs: sel.startMs + v.round()),
+            record: false,
+          ),
+          fmt: editorSecs,
+        ),
         SizedBox(
           height: 40,
           child: ListView.separated(
@@ -1580,19 +1650,6 @@ class _CoverPanel extends StatelessWidget {
             );
           },
           fmt: (v) => '${(v * 100).round()}%',
-        ),
-        editorSlider(
-          context: context,
-          c: c,
-          label: t.clipLength,
-          value: len,
-          min: 500,
-          max: 30000,
-          onChanged: (v) => c.updateCover(
-            sel.copyWith(endMs: sel.startMs + v.round()),
-            record: false,
-          ),
-          fmt: editorSecs,
         ),
         if (sel.end != null)
           Padding(

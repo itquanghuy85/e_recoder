@@ -467,9 +467,23 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     await showExportSheet(context, c, onSaveStill: _saveStill);
   }
 
+  final _toolsKey = GlobalKey();
+
+  /// On a short or sideways screen the tools scroll: a tool picked there brings its panel into view.
+  void _showPanel() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final ctx = _toolsKey.currentContext;
+    if (!mounted || ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 200),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  });
+
   /// Basic <-> Advanced. Only what is shown changes; the edit itself (marks, text, zooms, regions, ...)
   /// is not touched. Going back to Basic from an advanced tool lands on Cut.
   void _setAdvanced(bool on) {
+    if (on == _advanced) return;
     setState(() {
       _advanced = on;
       if (!on && advancedTools.contains(_tool)) {
@@ -478,6 +492,17 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       }
     });
     ref.read(settingsStoreProvider).setBool('editor.advanced', on);
+    final t = AppL10n.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 3),
+          content: Text(
+            on ? t.editorModeHintAdvanced : t.editorModeHintBasic,
+          ),
+        ),
+      );
   }
 
   Future<void> _confirmReset(EditorController c) async {
@@ -651,12 +676,17 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   child: Stack(
                     children: [
                       Positioned.fill(
-                        child: EditorStage(
-                          controller: c,
-                          video: v,
-                          pipVideos: _extras?.pips ?? const {},
-                          repaint: _extras,
-                          captureKey: _stageKey,
+                        // A tap on the empty sides of the picture lets go of what is selected.
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => c.select(null),
+                          child: EditorStage(
+                            controller: c,
+                            video: v,
+                            pipVideos: _extras?.pips ?? const {},
+                            repaint: _extras,
+                            captureKey: _stageKey,
+                          ),
                         ),
                       ),
                       Positioned(
@@ -664,7 +694,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         right: Space.sm,
                         child: Semantics(
                           identifier: 'editor_fullscreen',
-                          child: IconButton.filledTonal(
+                          // Neutral: the tonal colour made it the loudest thing on the screen.
+                          child: IconButton(
+                            style: IconButton.styleFrom(
+                              backgroundColor: cs.surfaceContainerHighest
+                                  .withValues(alpha: 0.7),
+                              foregroundColor: cs.onSurface,
+                            ),
                             tooltip: t.enterFullscreen,
                             onPressed: () => showEditorFullscreen(
                               context,
@@ -709,11 +745,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 ),
                 const Divider(),
                 EditorTools(
+                  key: _toolsKey,
                   controller: c,
                   tool: _tool,
                   onTool: (e) {
                     c.select(null);
                     setState(() => _tool = e);
+                    _showPanel();
                   },
                   newMarkerColor: Color(mk.color),
                   newMarkerThickness: mk.thickness,
@@ -918,7 +956,12 @@ class _SelectBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      ListenableBuilder(listenable: c, builder: (context, _) => _bar(context));
+      ListenableBuilder(
+        listenable: c,
+        // Only while several are being picked: the row's height belongs to the picture otherwise.
+        builder: (context, _) =>
+            c.multiSelect ? _bar(context) : const SizedBox.shrink(),
+      );
 
   Widget _bar(BuildContext context) {
     final t = AppL10n.of(context);
@@ -939,48 +982,36 @@ class _SelectBar extends StatelessWidget {
       child: Row(
         children: [
           Semantics(
-            identifier: 'timeline_multi',
-            child: FilterChip(
-              label: Text(t.editMultiSelect),
-              visualDensity: VisualDensity.compact,
-              selected: c.multiSelect,
-              onSelected: c.setMultiSelect,
+            identifier: 'timeline_select_all',
+            child: ActionChip(
+              label: Text(t.batchSelectAll),
+              onPressed: c.selectAllSegments,
             ),
           ),
-          if (c.multiSelect) ...[
-            const SizedBox(width: Space.sm),
-            Semantics(
-              identifier: 'timeline_select_all',
-              child: ActionChip(
-                label: Text(t.batchSelectAll),
-                onPressed: c.selectAllSegments,
-              ),
+          const SizedBox(width: Space.sm),
+          Semantics(
+            identifier: 'timeline_select_from',
+            child: ActionChip(
+              label: Text(t.batchFromHere),
+              onPressed: () => c.selectSegmentsFrom(c.selectedSegment),
             ),
-            const SizedBox(width: Space.sm),
-            Semantics(
-              identifier: 'timeline_select_from',
-              child: ActionChip(
-                label: Text(t.batchFromHere),
-                onPressed: () => c.selectSegmentsFrom(c.selectedSegment),
-              ),
+          ),
+          const SizedBox(width: Space.sm),
+          Semantics(
+            identifier: 'timeline_select_clear',
+            child: ActionChip(
+              label: Text(t.batchClear),
+              onPressed: () {
+                c.clearSegmentSelection();
+                c.clearMarkerSelection();
+              },
             ),
-            const SizedBox(width: Space.sm),
-            Semantics(
-              identifier: 'timeline_select_clear',
-              child: ActionChip(
-                label: Text(t.batchClear),
-                onPressed: () {
-                  c.clearSegmentSelection();
-                  c.clearMarkerSelection();
-                },
-              ),
-            ),
-            const SizedBox(width: Space.sm),
-            Text(
-              '${c.activeSegments.length}/${c.project.segments.length}',
-              style: tt.bodySmall,
-            ),
-          ],
+          ),
+          const SizedBox(width: Space.sm),
+          Text(
+            '${c.activeSegments.length}/${c.project.segments.length}',
+            style: tt.bodySmall,
+          ),
         ],
       ),
     );

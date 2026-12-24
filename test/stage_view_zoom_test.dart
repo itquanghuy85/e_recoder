@@ -122,6 +122,20 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets('a tap on the end of a wide text picks it, not only on its middle', (tester) async {
+      c.addText(text: 'Một dòng chữ khá dài ở đây');
+      final id = c.selectedId;
+      c.select(null);
+      await pump(tester);
+      final t = c.project.texts.single;
+      final box = tester.getRect(find.byType(EditorStage));
+      await tester.tapAt(
+        Offset(box.left + 40, box.top + t.y * box.height),
+      );
+      expect(c.selectedId, id);
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
     /// Two fingers around [centre], [from] px apart then [to] px apart (horizontal).
     Future<void> pinch(
       WidgetTester tester,

@@ -779,6 +779,24 @@ class AppL10nVi extends AppL10n {
   String get toolZoom => 'Phóng to';
 
   @override
+  String get cutBefore => 'Bỏ trước vạch';
+
+  @override
+  String get cutAfter => 'Bỏ sau vạch';
+
+  @override
+  String get cutTooClose =>
+      'Vạch đang sát mép đoạn. Kéo vạch vào giữa đoạn rồi bấm lại.';
+
+  @override
+  String get cutStill =>
+      'Đoạn hình đứng yên không cắt được. Chỉnh thời lượng của nó ở mục Tốc độ.';
+
+  @override
+  String get cutOnlyOne =>
+      'Video chỉ còn một đoạn. Bấm “Cắt tại đây” trước, rồi xoá phần không cần.';
+
+  @override
   String get splitHere => 'Cắt tại đây';
 
   @override
@@ -802,7 +820,7 @@ class AppL10nVi extends AppL10n {
       'Đưa đầu phát tới đúng lúc bạn bấm. Dấu sẽ hiện báo trước 0,5 giây, rồi mới tới lúc bấm.';
 
   @override
-  String get clipHold => 'Giữ dấu';
+  String get clipHold => 'Dấu hiện';
 
   @override
   String get clipLength => 'Thời lượng';
@@ -1086,13 +1104,13 @@ class AppL10nVi extends AppL10n {
   String get toolAudio => 'Âm thanh';
 
   @override
-  String get editFreeze => 'Đóng băng khung';
+  String get editFreeze => 'Dừng hình';
 
   @override
   String get editDuplicate => 'Nhân đôi';
 
   @override
-  String get editBlank => 'Để trống';
+  String get editBlank => 'Thay bằng màn đen';
 
   @override
   String get editMultiSelect => 'Chọn nhiều';
@@ -1225,10 +1243,10 @@ class AppL10nVi extends AppL10n {
   String get audioMute => 'Tắt tiếng đoạn này';
 
   @override
-  String get audioFadeIn => 'Mờ vào';
+  String get audioFadeIn => 'To dần';
 
   @override
-  String get audioFadeOut => 'Mờ ra';
+  String get audioFadeOut => 'Nhỏ dần';
 
   @override
   String get audioStillHint => 'Khung đóng băng và đoạn trống không có tiếng.';
@@ -1561,10 +1579,10 @@ class AppL10nVi extends AppL10n {
   String get audioDuck => 'Hạ nhạc khi có giọng nói';
 
   @override
-  String get audioNormalize => 'Chuẩn hoá âm lượng';
+  String get audioNormalize => 'Cân tiếng to đều';
 
   @override
-  String get audioNormalized => 'Đã chuẩn hoá âm lượng';
+  String get audioNormalized => 'Đã cân tiếng to đều';
 
   @override
   String get audioNoSound => 'Đoạn này không có tiếng để đo.';

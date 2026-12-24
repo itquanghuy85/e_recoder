@@ -327,8 +327,12 @@ class _EditorStageState extends State<EditorStage> {
       math.min(24 / _z.scale, 0.4 * math.min(f.rect.width, f.rect.height)),
     );
     final corners = f.corners();
+    // Outside the frame there is nothing else to grab: a small frame's corners reach further there.
+    final cornerReach = f.contains(at)
+        ? reach
+        : math.max(reach, 20 / _z.scale);
     for (var i = 0; i < 4; i++) {
-      if ((corners[i] - at).distance <= reach) {
+      if ((corners[i] - at).distance <= cornerReach) {
         _handle = _Handle.corner;
         _hCorner = i;
         _hCenter = f.rect.center;
@@ -699,7 +703,51 @@ class _EditorStageState extends State<EditorStage> {
     c.flush();
   }
 
-  /// Tap picks the overlay nearest the touch (within reach) at the playhead; empty space deselects.
+  /// The overlay whose frame is under [at] (stage pixels), the smallest when several are. A wide text or a
+  /// big box is picked anywhere on it, not only near its middle. Frames over most of the picture are left
+  /// out (they would take every tap); their middle still picks them.
+  String? _frameAt(Offset at, StageGeometry g) {
+    final p = c.project;
+    final t = c.sourceMs;
+    final out = c.outMs;
+    String? best;
+    var bestArea = 0.6 * g.w * g.h;
+    void consider(String id) {
+      final f = _frameOf(p, id, g);
+      if (f == null || !f.contains(at, pad: 10 / _z.scale)) return;
+      final area = f.rect.width * f.rect.height;
+      if (area >= bestArea) return;
+      bestArea = area;
+      best = id;
+    }
+
+    for (final m in p.markers) {
+      if (t >= m.cueStartMs && t <= m.endMs) consider(m.id);
+    }
+    for (final x in p.covers) {
+      if (t >= x.startMs && t <= x.endMs) consider(x.id);
+    }
+    for (final x in p.texts) {
+      final cues = x.cues;
+      if (cues != null && !cues.any((e) => e.isActiveAt(t))) continue;
+      if (t >= x.startMs && t <= x.endMs) consider(x.id);
+    }
+    for (final x in p.images) {
+      if (t >= x.startMs && t <= x.endMs) consider(x.id);
+    }
+    for (final x in p.shapes) {
+      if (t >= x.startMs && t <= x.endMs) consider(x.id);
+    }
+    for (final x in p.pips) {
+      if (out >= x.startOutMs &&
+          out <= x.startOutMs + x.playMs(p.outDurationMs)) {
+        consider(x.id);
+      }
+    }
+    return best;
+  }
+
+  /// Tap picks the overlay under the touch, else the nearest one within reach; empty space deselects.
   void _tap(TapUpDetails d) {
     final g = _g;
     if (g == null || g.w <= 0) return;
@@ -773,7 +821,7 @@ class _EditorStageState extends State<EditorStage> {
         consider(x.id, Offset(x.x, x.y));
       }
     }
-    c.select(best);
+    c.select(_frameAt(at, g) ?? best);
   }
 
   @override
@@ -1403,6 +1451,20 @@ class _Frame {
       rect.center.dx + dx * math.cos(a) - dy * math.sin(a),
       rect.center.dy + dx * math.sin(a) + dy * math.cos(a),
     );
+  }
+
+  /// Whether [at] (stage pixels) is on the frame, turned as it is.
+  bool contains(Offset at, {double pad = 0}) {
+    final a = -rot * math.pi / 180;
+    final d = at - rect.center;
+    return rect
+        .inflate(pad)
+        .contains(
+          rect.center.translate(
+            d.dx * math.cos(a) - d.dy * math.sin(a),
+            d.dx * math.sin(a) + d.dy * math.cos(a),
+          ),
+        );
   }
 
   /// Corners in stage pixels, top left first, clockwise.

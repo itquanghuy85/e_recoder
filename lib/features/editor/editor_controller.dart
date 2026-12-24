@@ -783,15 +783,42 @@ class EditorController extends ChangeNotifier {
 
   /// Cuts the segment under the playhead in two (by output time, so a repeated segment is cut
   /// where the playhead really is).
-  void split() {
+  /// False when nothing was cut (the playhead is on the edge of the clip, or on a still): the panel says so.
+  bool split() {
     final next = _project.splitAtOut(_outMs);
-    if (!identical(next, _project)) {
-      _apply(next, action: EditAction.clip);
-      selectedSegment = _project
-          .segmentAtOut(_outMs)
-          .clamp(0, _project.segments.length - 1);
-      multiSelected.clear();
-    }
+    if (identical(next, _project)) return false;
+    _apply(next, action: EditAction.clip);
+    selectedSegment = _project
+        .segmentAtOut(_outMs)
+        .clamp(0, _project.segments.length - 1);
+    multiSelected.clear();
+    notifyListeners();
+    return true;
+  }
+
+  /// Drops the part of the clip under the playhead that lies before it ([before]) or after it: a cut and
+  /// a delete as ONE undo step. The rest of the clip keeps its look at the edge that was not touched (the
+  /// change into it, its fades). False when the playhead is on the edge of the clip, or on a still.
+  bool trimAtPlayhead({required bool before}) {
+    final i = _project.segmentAtOut(_outMs);
+    final cut = _project.splitAtOut(_outMs);
+    if (i < 0 || identical(cut, _project)) return false;
+    final old = _project.segments[i];
+    final kept = before
+        ? cut.segments[i + 1].copyWith(
+            transition: old.transition,
+            fadeInMs: old.fadeInMs,
+          )
+        : cut.segments[i].copyWith(fadeOutMs: old.fadeOutMs);
+    final next = cut.copyWith(
+      segments: [...cut.segments]..replaceRange(i, i + 2, [kept]),
+    );
+    multiSelected.clear();
+    _apply(next, action: EditAction.clip);
+    final start = _project.segmentOutStarts[i];
+    selectedSegment = i;
+    seekOut(before ? start : start + _project.segments[i].outLengthMs - 1);
+    return true;
   }
 
   /// Ripple delete of the selected segment(s): the rest moves up.
@@ -1006,6 +1033,19 @@ class EditorController extends ChangeNotifier {
   String _newId(String p) =>
       '$p${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}';
 
+  /// Source times of an item added at the playhead for [len] ms. With the playhead at the end of the video
+  /// (where it stops after playing) the item would have no length and never be seen: it starts a second
+  /// earlier there.
+  ({int start, int end}) _newSpan(int len) {
+    final start = _project.outToSource(
+      math.min(_outMs, math.max(0, _project.outDurationMs - 1000)),
+    );
+    return (
+      start: start,
+      end: math.max(start + 1, math.min(start + len, _project.durationMs)),
+    );
+  }
+
   /// Adds a marker so its TAKE lands on the playhead: the cue ring starts [cueMs] earlier,
   /// which is what lets the viewer see where the press is going to happen.
   void addMarker(
@@ -1013,7 +1053,7 @@ class EditorController extends ChangeNotifier {
     required Color color,
     double thickness = 5,
   }) {
-    final take = sourceMs;
+    final take = _newSpan(0).start;
     final cue = (take - MarkerTiming.cueMs).clamp(0, _project.durationMs);
     final spec = _defaultSpec(
       type,
@@ -1096,12 +1136,12 @@ class EditorController extends ChangeNotifier {
 
   /// [text]: the words a new text starts with, in the app language (the screen passes it).
   void addText({String text = 'Văn bản'}) {
-    final s = sourceMs;
+    final at = _newSpan(3000);
     final item = TextItem(
       id: _newId('t'),
       text: text,
-      startMs: s,
-      endMs: (s + 3000).clamp(0, _project.durationMs),
+      startMs: at.start,
+      endMs: at.end,
     );
     _apply(_project.upsertText(item), action: EditAction.text);
     selectedId = item.id;
@@ -1321,10 +1361,13 @@ class EditorController extends ChangeNotifier {
   TextItem? get selectedTextItem =>
       _project.texts.where((t) => t.id == selectedId).firstOrNull;
 
-  /// The text item captions are shown / edited on: the selected text, else the first one that
-  /// already carries cues.
+  /// The text item captions are shown / edited on: the selected one when it carries cues, else the first
+  /// that does. A selected plain text is not it: adding a line used to turn that title into a caption, and
+  /// its words were gone from the video.
   TextItem? get captionItem =>
-      selectedTextItem ??
+      _project.texts
+          .where((t) => t.id == selectedId && t.cues != null)
+          .firstOrNull ??
       _project.texts.where((t) => t.cues != null).firstOrNull;
 
   TextItem _newCaptionItem() => TextItem(
@@ -1345,7 +1388,7 @@ class EditorController extends ChangeNotifier {
   void addCue({CaptionCue? cue, TextItem? on, String text = 'Câu mới'}) {
     final item = on ?? captionItem ?? _newCaptionItem();
     final dur = _project.durationMs;
-    final start = sourceMs.clamp(0, dur <= 0 ? 0 : dur - 1);
+    final start = _newSpan(3000).start.clamp(0, dur <= 0 ? 0 : dur - 1);
     final from = cue?.startMs ?? start;
     final to = cue?.endMs ?? math.min(dur, start + 3000);
     final added =
@@ -1439,7 +1482,7 @@ class EditorController extends ChangeNotifier {
   }
 
   void addCover([CoverStyle style = CoverStyle.solid]) {
-    final s = sourceMs;
+    final at = _newSpan(3000);
     // A spotlight needs a window you can see into; the others start as a strip over one line of text.
     final spot = style == CoverStyle.spotlight;
     final item = CoverItem(
@@ -1447,8 +1490,8 @@ class EditorController extends ChangeNotifier {
       style: style,
       y0: spot ? 0.35 : 0.45,
       y1: spot ? 0.65 : 0.55,
-      startMs: s,
-      endMs: (s + 3000).clamp(0, _project.durationMs),
+      startMs: at.start,
+      endMs: at.end,
     );
     _apply(_project.upsertCover(item), action: EditAction.text);
     selectedId = item.id;
@@ -1459,11 +1502,11 @@ class EditorController extends ChangeNotifier {
       _apply(_project.upsertCover(c), record: record, action: EditAction.text);
 
   void addZoom() {
-    final s = sourceMs;
+    final at = _newSpan(2500);
     final item = ZoomItem(
       id: _newId('z'),
-      startMs: s,
-      endMs: (s + 2500).clamp(0, _project.durationMs),
+      startMs: at.start,
+      endMs: at.end,
     );
     _apply(_project.upsertZoom(item), action: EditAction.clip);
     selectedId = item.id;
@@ -1531,24 +1574,18 @@ class EditorController extends ChangeNotifier {
 
   // ---- images, shapes, picture-in-picture -----------------------------------------------------
 
-  /// [maxLifeMs] keeps a new overlay inside the video.
-  int _life(int ms) {
-    final s = sourceMs;
-    return (s + ms).clamp(0, _project.durationMs);
-  }
-
   Future<bool> addImageFromPhone() async {
     final m = await native.pickMedia('image');
     if (m == null || _disposed) return false;
-    final s = sourceMs;
+    final at = _newSpan(3000);
     final item = ImageItem(
       id: _newId('i'),
       path: m.path,
       name: m.name,
       pxW: m.width,
       pxH: m.height,
-      startMs: s,
-      endMs: _life(3000) <= s + 300 ? (s + 3000) : _life(3000),
+      startMs: at.start,
+      endMs: at.end,
     );
     _apply(_project.upsertImage(item), action: EditAction.text);
     selectedId = item.id;
@@ -1571,7 +1608,8 @@ class EditorController extends ChangeNotifier {
 
   /// [bubbleText]: the words a new speech bubble starts with, in the app language.
   void addShape(ShapeKind kind, {String bubbleText = 'Nhấn vào đây'}) {
-    final s = sourceMs;
+    final at = _newSpan(3000);
+    final s = at.start;
     var x = 0.5, y = 0.5, tailX = -0.15, tailY = 0.18;
     if (kind == ShapeKind.bubble) {
       // A callout opens next to the marker that is showing, its tail pointing at it.
@@ -1602,8 +1640,8 @@ class EditorController extends ChangeNotifier {
           ? 0.12
           : 0.18,
       text: kind == ShapeKind.bubble ? bubbleText : '',
-      startMs: s,
-      endMs: _life(3000) <= s + 300 ? (s + 3000) : _life(3000),
+      startMs: at.start,
+      endMs: at.end,
     );
     _apply(_project.upsertShape(item), action: EditAction.text);
     selectedId = item.id;

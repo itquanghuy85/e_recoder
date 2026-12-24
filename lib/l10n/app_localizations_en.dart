@@ -781,6 +781,24 @@ class AppL10nEn extends AppL10n {
   String get toolZoom => 'Zoom';
 
   @override
+  String get cutBefore => 'Drop before';
+
+  @override
+  String get cutAfter => 'Drop after';
+
+  @override
+  String get cutTooClose =>
+      'The line is too close to the edge of the part. Move it further in and try again.';
+
+  @override
+  String get cutStill =>
+      'A still part cannot be cut. Change its length under Speed.';
+
+  @override
+  String get cutOnlyOne =>
+      'Only one part is left. Tap “Split here” first, then delete what you do not need.';
+
+  @override
   String get splitHere => 'Split here';
 
   @override

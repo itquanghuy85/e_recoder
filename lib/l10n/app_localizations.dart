@@ -1489,6 +1489,36 @@ abstract class AppL10n {
   /// **'Phóng to'**
   String get toolZoom;
 
+  /// No description provided for @cutBefore.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ trước vạch'**
+  String get cutBefore;
+
+  /// No description provided for @cutAfter.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ sau vạch'**
+  String get cutAfter;
+
+  /// No description provided for @cutTooClose.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vạch đang sát mép đoạn. Kéo vạch vào giữa đoạn rồi bấm lại.'**
+  String get cutTooClose;
+
+  /// No description provided for @cutStill.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đoạn hình đứng yên không cắt được. Chỉnh thời lượng của nó ở mục Tốc độ.'**
+  String get cutStill;
+
+  /// No description provided for @cutOnlyOne.
+  ///
+  /// In vi, this message translates to:
+  /// **'Video chỉ còn một đoạn. Bấm “Cắt tại đây” trước, rồi xoá phần không cần.'**
+  String get cutOnlyOne;
+
   /// No description provided for @splitHere.
   ///
   /// In vi, this message translates to:
@@ -1534,7 +1564,7 @@ abstract class AppL10n {
   /// No description provided for @clipHold.
   ///
   /// In vi, this message translates to:
-  /// **'Giữ dấu'**
+  /// **'Dấu hiện'**
   String get clipHold;
 
   /// No description provided for @clipLength.
@@ -2062,7 +2092,7 @@ abstract class AppL10n {
   /// No description provided for @editFreeze.
   ///
   /// In vi, this message translates to:
-  /// **'Đóng băng khung'**
+  /// **'Dừng hình'**
   String get editFreeze;
 
   /// No description provided for @editDuplicate.
@@ -2074,7 +2104,7 @@ abstract class AppL10n {
   /// No description provided for @editBlank.
   ///
   /// In vi, this message translates to:
-  /// **'Để trống'**
+  /// **'Thay bằng màn đen'**
   String get editBlank;
 
   /// No description provided for @editMultiSelect.
@@ -2326,13 +2356,13 @@ abstract class AppL10n {
   /// No description provided for @audioFadeIn.
   ///
   /// In vi, this message translates to:
-  /// **'Mờ vào'**
+  /// **'To dần'**
   String get audioFadeIn;
 
   /// No description provided for @audioFadeOut.
   ///
   /// In vi, this message translates to:
-  /// **'Mờ ra'**
+  /// **'Nhỏ dần'**
   String get audioFadeOut;
 
   /// No description provided for @audioStillHint.
@@ -2980,13 +3010,13 @@ abstract class AppL10n {
   /// No description provided for @audioNormalize.
   ///
   /// In vi, this message translates to:
-  /// **'Chuẩn hoá âm lượng'**
+  /// **'Cân tiếng to đều'**
   String get audioNormalize;
 
   /// No description provided for @audioNormalized.
   ///
   /// In vi, this message translates to:
-  /// **'Đã chuẩn hoá âm lượng'**
+  /// **'Đã cân tiếng to đều'**
   String get audioNormalized;
 
   /// No description provided for @audioNoSound.
