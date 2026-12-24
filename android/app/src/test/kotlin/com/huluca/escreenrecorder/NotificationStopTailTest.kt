@@ -28,3 +28,18 @@ class NotificationStopTailTest {
         assertEquals(0L, notificationStopTailMs(stopMs = 1_000L, lastTouchMs = -1L, backInAppMs = -1L))
     }
 }
+
+/** Audit experience #4, the rest: back into the app by tapping the notification, then Stop in the app. */
+class BackInAppTailTest {
+    @Test fun backThroughTheAppSwitcherCutsTheWayBack() {
+        assertEquals(30_000L - BACK_TO_APP_MS, backInAppTailMs(nowMs = 30_000L, lastTouchMs = 20_000L, fromShade = false))
+    }
+
+    @Test fun backThroughTheNotificationCutsTheShadePull() {
+        assertEquals(30_000L - SHADE_PULL_MS, backInAppTailMs(nowMs = 30_000L, lastTouchMs = 20_000L, fromShade = true))
+    }
+
+    @Test fun theAnswerToTheLastTouchStays() {
+        assertEquals(28_000L + KEEP_AFTER_TOUCH_MS, backInAppTailMs(nowMs = 30_000L, lastTouchMs = 28_000L, fromShade = true))
+    }
+}

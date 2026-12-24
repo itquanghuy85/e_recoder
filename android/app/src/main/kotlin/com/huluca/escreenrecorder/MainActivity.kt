@@ -42,6 +42,12 @@ class MainActivity : FlutterActivity() {
      * onResume, so the stop is sent before the app counts as being in front.
      */
     private fun stopIfAsked(i: Intent?) {
+        // Opened by tapping the recording notification: the shade pull before it is not part of the video.
+        if (i?.action == RecorderService.ACTION_OPEN_FROM_NOTIFICATION) {
+            i.action = null
+            RecorderService.openedFromNotification = true
+            return
+        }
         if (i?.action != RecorderService.ACTION_STOP_FROM_NOTIFICATION) return
         i.action = null
         startService(

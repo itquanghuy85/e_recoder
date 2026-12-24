@@ -227,19 +227,20 @@ class RecorderService : Service(), ControlBar.Listener {
         DiagLog.log("touch", "t=$t n=${touches.size}")
     }
 
-    /**
-     * Our app came back to the front while recording (to press Stop): the touches of the last moments
-     * were the way back (the notification, the app switcher), not part of what is shown.
-     */
     private fun lastTouchMs(): Long = touches.maxOfOrNull { (it["tMs"] as? Long) ?: -1L } ?: -1L
 
     /** The Stop came from the notification (the shade was pulled down over what is recorded). */
     private var stopFromNotification = false
 
-    private fun dropTrailingTouches() {
-        val from = elapsedMs() - BACK_TO_APP_MS
+    /**
+     * Our app came back to the front while recording (to press Stop): the touches of the last moments
+     * were the way back (the notification, the app switcher), not part of what is shown. Back through
+     * the notification ([fromShade]): the shade pull before it is cut too (audit experience #4).
+     */
+    private fun dropTrailingTouches(fromShade: Boolean) {
+        val from = backInAppTailMs(elapsedMs(), lastTouchMs(), fromShade)
         touches.removeAll { ((it["tMs"] as? Long) ?: 0L) > from }
-        backInAppAtMs = from.coerceAtLeast(0L)
+        backInAppAtMs = from
     }
 
     /**
@@ -457,7 +458,10 @@ class RecorderService : Service(), ControlBar.Listener {
             return Notification.Action.Builder(null, getString(label), pi).build()
         }
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            this, 0,
+            Intent(this, MainActivity::class.java)
+                .setAction(ACTION_OPEN_FROM_NOTIFICATION)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val b = Notification.Builder(this, CHANNEL)
@@ -518,6 +522,7 @@ class RecorderService : Service(), ControlBar.Listener {
         const val ACTION_STOP = "esr.stop"
         const val ACTION_STOP_FROM_NOTIFICATION = "esr.stop_from_notification"
         const val EXTRA_FROM_NOTIFICATION = "esr.from_notification"
+        const val ACTION_OPEN_FROM_NOTIFICATION = "esr.open_from_notification"
         const val ACTION_MARK = "esr.mark"
         private const val ARM_TIMEOUT_MS = 8000L
         const val EXTRA_CODE = "code"
@@ -526,7 +531,6 @@ class RecorderService : Service(), ControlBar.Listener {
         private const val OLD_CHANNEL = "esr_recording"
         private const val NOTIF_ID = 4201
         private const val LOW_STORAGE_BYTES = 60L * 1024 * 1024
-        private const val BACK_TO_APP_MS = 1500L
 
         /** Is our own app in front of the screen (set from MainActivity). */
         @Volatile var appInFront = false
@@ -536,8 +540,13 @@ class RecorderService : Service(), ControlBar.Listener {
         fun appFront(front: Boolean) {
             if (front != appInFront) DiagLog.log("touch", "appInFront=$front running=${running != null}")
             appInFront = front
-            if (front) running?.dropTrailingTouches() else running?.backInAppAtMs = -1L
+            val shade = openedFromNotification
+            openedFromNotification = false
+            if (front) running?.dropTrailingTouches(shade) else running?.backInAppAtMs = -1L
         }
+
+        /** The person tapped the recording notification to come back (set before [appFront]). */
+        @Volatile var openedFromNotification = false
     }
 }
 
@@ -546,6 +555,9 @@ internal const val SHADE_PULL_MS = 4000L
 
 /** The answer to the last touch heard is kept this long, even when that eats into [SHADE_PULL_MS]. */
 internal const val KEEP_AFTER_TOUCH_MS = 1000L
+
+/** The way back into our app (the app switcher, a last swipe) before it is in front. */
+internal const val BACK_TO_APP_MS = 1500L
 
 /**
  * Where the automatic edit ends a recording stopped from the notification (audit experience #4): the shade
@@ -559,3 +571,11 @@ internal fun notificationStopTailMs(stopMs: Long, lastTouchMs: Long, backInAppMs
     cut = cut.coerceIn(0L, stopMs)
     return if (backInAppMs >= 0) minOf(cut, backInAppMs) else cut
 }
+
+/**
+ * Video time where a recording that our app came back over ends, if Stop is then pressed in the app: the
+ * way back (the app switcher, a last swipe) is [BACK_TO_APP_MS]; back through the notification the shade
+ * was pulled down before that, so it is cut like a Stop in the notification ([notificationStopTailMs]).
+ */
+internal fun backInAppTailMs(nowMs: Long, lastTouchMs: Long, fromShade: Boolean): Long =
+    if (fromShade) notificationStopTailMs(nowMs, lastTouchMs, -1L) else (nowMs - BACK_TO_APP_MS).coerceAtLeast(0L)
