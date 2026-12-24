@@ -1,0 +1,27 @@
+appId: com.huluca.escreenrecorder
+name: E20 editor - 16 texts in one uncut clip still export (Media3 takes 15 overlays at a time)
+tags:
+  - p0
+  - module-editor
+---
+- runFlow: helpers/open_latest_recording.yaml
+- runFlow: helpers/ensure_tools_open.yaml
+- tapOn:
+    id: "tool_text"
+- repeat:
+    times: 16
+    commands:
+      - tapOn:
+          id: "add_text"
+      - tapOn:
+          id: "overlay_done"
+- tapOn:
+    id: "editor_export"
+- tapOn:
+    id: "quality_p480"
+- tapOn:
+    id: "export_start"
+- extendedWaitUntil:
+    visible:
+      id: "export_view"
+    timeout: 240000

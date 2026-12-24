@@ -725,7 +725,20 @@ class EditProject {
 
   // ---- timeline mapping -----------------------------------------------------------------------
 
-  int get outDurationMs => segments.fold(0, (a, s) => a + s.outLengthMs);
+  int get outDurationMs => _outTimes.last;
+
+  /// Output start of every segment, then the total. A project never changes once made, and these are asked
+  /// for several times per item on every frame of the timeline, so they are worked out once per project.
+  static final _outTimesOf = Expando<List<int>>();
+  List<int> get _outTimes {
+    final known = _outTimesOf[this];
+    if (known != null) return known;
+    final r = List<int>.filled(segments.length + 1, 0);
+    for (var i = 0; i < segments.length; i++) {
+      r[i + 1] = r[i] + segments[i].outLengthMs;
+    }
+    return _outTimesOf[this] = List.unmodifiable(r);
+  }
 
   /// Index of the first segment (in sequence order) that holds source time [t], or -1 if it was
   /// cut out. Stills and blanks hold no source time.
@@ -740,18 +753,16 @@ class EditProject {
   /// Output-timeline time of source time [t]: the first segment (sequence order) that holds it.
   /// A time in a cut-out gap snaps to the start of the next kept material (by source time).
   int sourceToOut(int t) {
-    var acc = 0;
-    final starts = segmentOutStarts;
+    final starts = _outTimes;
     for (var i = 0; i < segments.length; i++) {
       final s = segments[i];
       if (!s.isStill && t >= s.startMs && t <= s.endMs) {
         return starts[i] + s.outAtSource(t);
       }
-      acc = starts[i] + s.outLengthMs;
     }
     // Not inside any segment: snap forward to the nearest kept start after t.
     int? bestStart;
-    var bestOut = acc;
+    var bestOut = starts.last;
     for (var i = 0; i < segments.length; i++) {
       final s = segments[i];
       if (s.isStill || s.startMs < t) continue;
@@ -765,11 +776,9 @@ class EditProject {
 
   /// Index of the segment playing at output time [out] (the last one at or past the end).
   int segmentAtOut(int out) {
-    var acc = 0;
+    final starts = _outTimes;
     for (var i = 0; i < segments.length; i++) {
-      final len = segments[i].outLengthMs;
-      if (out < acc + len) return i;
-      acc += len;
+      if (out < starts[i + 1]) return i;
     }
     return segments.isEmpty ? -1 : segments.length - 1;
   }
@@ -785,15 +794,7 @@ class EditProject {
   }
 
   /// Output start time of each segment.
-  List<int> get segmentOutStarts {
-    final r = <int>[];
-    var acc = 0;
-    for (final s in segments) {
-      r.add(acc);
-      acc += s.outLengthMs;
-    }
-    return r;
-  }
+  List<int> get segmentOutStarts => _outTimes.sublist(0, segments.length);
 
   /// First kept source time at or after [t] (used to skip cut-out gaps during playback), or null.
   int? nextKeptStart(int t) {

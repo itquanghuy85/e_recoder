@@ -2559,4 +2559,24 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get iosMore => 'Xem chi tiết';
+
+  @override
+  String get clipLengthLong => 'Kéo mép khối trên dải để đổi.';
+
+  @override
+  String get coverFromStart => 'Từ đầu video';
+
+  @override
+  String get coverToEnd => 'Đến hết video';
+
+  @override
+  String get markerRenumber => 'Đánh số lại 1, 2, 3';
+
+  @override
+  String get textLookAll => 'Dùng kiểu này cho mọi chữ';
+
+  @override
+  String textLookAllDone(int n) {
+    return 'Đã đổi kiểu $n chữ khác';
+  }
 }

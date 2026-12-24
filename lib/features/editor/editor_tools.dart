@@ -464,6 +464,38 @@ String editorSecs(double ms) =>
 String editorSecs2(double ms) =>
     '${localDecimal((ms / 1000).toStringAsFixed(2))}s';
 
+/// How long an item stays. One longer than the slider reaches (stretched on the timeline, or "whole video")
+/// shows its length only: a touch on the slider used to cut it back to [max].
+Widget itemLengthRow({
+  required BuildContext context,
+  required EditorController c,
+  required int lengthMs,
+  double min = 500,
+  required double max,
+  required ValueChanged<double> onChanged,
+}) {
+  final t = AppL10n.of(context);
+  if (lengthMs > max) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Space.sm),
+      child: Text(
+        '${t.clipLength}: ${editorSecs(lengthMs.toDouble())}. ${t.clipLengthLong}',
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+    );
+  }
+  return editorSlider(
+    context: context,
+    c: c,
+    label: t.clipLength,
+    value: lengthMs.toDouble(),
+    min: min,
+    max: max,
+    onChanged: onChanged,
+    fmt: editorSecs,
+  );
+}
+
 /// Title row of an inspector with the delete action always in reach (the panel scrolls).
 Widget inspectorHeader(BuildContext context, EditorController c, String title) {
   final t = AppL10n.of(context);
@@ -473,6 +505,15 @@ Widget inspectorHeader(BuildContext context, EditorController c, String title) {
       Expanded(
         child: Text(title, style: Theme.of(context).textTheme.titleSmall),
       ),
+      if (c.canDuplicateSelected)
+        Semantics(
+          identifier: 'overlay_duplicate',
+          child: IconButton(
+            tooltip: t.editDuplicate,
+            onPressed: c.duplicateSelectedOverlay,
+            icon: const Icon(Icons.copy_outlined),
+          ),
+        ),
       Semantics(
         identifier: 'overlay_delete',
         child: IconButton(
@@ -1098,6 +1139,7 @@ class _MarkerPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (c.project.markers.isNotEmpty) _MarkerBatch(c: c),
+          if (c.stepsOutOfOrder) _renumberButton(t),
           Wrap(
             spacing: Space.sm,
             runSpacing: Space.sm,
@@ -1128,6 +1170,57 @@ class _MarkerPanel extends StatelessWidget {
       children: [
         if (c.project.markers.length > 1) _MarkerBatch(c: c),
         inspectorHeader(context, c, t.toolMarker),
+        Wrap(
+          spacing: Space.sm,
+          children: [
+            Semantics(
+              identifier: 'marker_kind',
+              child: PopupMenuButton<MarkerType>(
+                tooltip: t.batchKind,
+                initialValue: sel.spec.type,
+                onSelected: (m) {
+                  if (m != sel.spec.type) {
+                    c.restyleMarkers(type: m, only: sel.id);
+                  }
+                },
+                itemBuilder: (_) => [
+                  for (final m in MarkerType.values)
+                    PopupMenuItem(
+                      value: m,
+                      child: Semantics(
+                        identifier: 'marker_kind_${m.name}',
+                        child: Row(
+                          children: [
+                            Icon(markerTypeIcon(m), size: 20),
+                            const SizedBox(width: Space.md),
+                            Flexible(child: Text(markerTypeLabel(t, m))),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.md),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(markerTypeIcon(sel.spec.type), size: 20),
+                      const SizedBox(width: Space.sm),
+                      Flexible(
+                        child: Text(
+                          '${t.batchKind}: ${markerTypeLabel(t, sel.spec.type)}',
+                          style: tt.labelLarge,
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (c.stepsOutOfOrder) _renumberButton(t),
+          ],
+        ),
         editorSlider(
           context: context,
           c: c,
@@ -1150,6 +1243,18 @@ class _MarkerPanel extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Shown only when it does something.
+extension on _MarkerPanel {
+  Widget _renumberButton(AppL10n t) => Semantics(
+    identifier: 'marker_renumber',
+    child: OutlinedButton.icon(
+      onPressed: () => c.renumberSteps(),
+      icon: const Icon(Icons.format_list_numbered),
+      label: Text(t.markerRenumber),
+    ),
+  );
 }
 
 /// Changes every mark (or the ticked ones) in one go: kind, colour, thickness.
@@ -1367,23 +1472,19 @@ class _TextPanelState extends State<_TextPanel> {
         ],
       );
     }
-    final len = (sel.endMs - sel.startMs).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         inspectorHeader(context, c, t.toolText),
-        editorSlider(
+        itemLengthRow(
           context: context,
           c: c,
-          label: t.clipLength,
-          value: len,
-          min: 500,
+          lengthMs: sel.endMs - sel.startMs,
           max: 15000,
           onChanged: (v) => c.updateText(
             sel.copyWith(endMs: sel.startMs + v.round()),
             record: false,
           ),
-          fmt: editorSecs,
         ),
         Semantics(
           identifier: 'text_field',
@@ -1437,6 +1538,23 @@ class _TextPanelState extends State<_TextPanel> {
           fmt: (v) => v.round().toString(),
         ),
         TextStyleControls(c: c, item: sel),
+        if (c.otherTexts(sel) > 0)
+          Semantics(
+            identifier: 'text_look_all',
+            child: OutlinedButton.icon(
+              onPressed: () {
+                final n = c.otherTexts(sel);
+                c.applyTextLookToAll(sel);
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(content: Text(t.textLookAllDone(n))),
+                  );
+              },
+              icon: const Icon(Icons.format_paint_outlined),
+              label: Text(t.textLookAll),
+            ),
+          ),
       ],
     );
   }
@@ -1518,7 +1636,7 @@ class _CoverPanel extends StatelessWidget {
         ],
       );
     }
-    final len = (sel.endMs - sel.startMs).toDouble();
+    final total = c.project.durationMs;
     final atEnd = c.coverEditEnd && sel.end != null;
     final rect = sel.editRect(atEnd);
     final w = rect.width;
@@ -1527,18 +1645,39 @@ class _CoverPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         inspectorHeader(context, c, t.toolCover),
-        editorSlider(
+        itemLengthRow(
           context: context,
           c: c,
-          label: t.clipLength,
-          value: len,
-          min: 500,
+          lengthMs: sel.endMs - sel.startMs,
           max: 30000,
           onChanged: (v) => c.updateCover(
             sel.copyWith(endMs: sel.startMs + v.round()),
             record: false,
           ),
-          fmt: editorSecs,
+        ),
+        // A number or a face to hide is often there for the whole scene; a cover that ends early shows it.
+        Wrap(
+          spacing: Space.sm,
+          children: [
+            Semantics(
+              identifier: 'cover_from_start',
+              child: OutlinedButton(
+                onPressed: sel.startMs <= 0
+                    ? null
+                    : () => c.updateCover(sel.copyWith(startMs: 0)),
+                child: Text(t.coverFromStart),
+              ),
+            ),
+            Semantics(
+              identifier: 'cover_to_end',
+              child: OutlinedButton(
+                onPressed: sel.endMs >= total
+                    ? null
+                    : () => c.updateCover(sel.copyWith(endMs: total)),
+                child: Text(t.coverToEnd),
+              ),
+            ),
+          ],
         ),
         // Wraps instead of scrolling sideways: with large text the last kind was off the screen.
         Wrap(
@@ -1704,7 +1843,6 @@ class _ZoomPanel extends StatelessWidget {
         ],
       );
     }
-    final len = (sel.endMs - sel.startMs).toDouble();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1719,18 +1857,16 @@ class _ZoomPanel extends StatelessWidget {
           onChanged: (v) => c.updateZoom(sel.copyWith(scale: v), record: false),
           fmt: (v) => '${localDecimal(v.toStringAsFixed(1))}×',
         ),
-        editorSlider(
+        itemLengthRow(
           context: context,
           c: c,
-          label: t.clipLength,
-          value: len,
+          lengthMs: sel.endMs - sel.startMs,
           min: 800,
           max: 15000,
           onChanged: (v) => c.updateZoom(
             sel.copyWith(endMs: sel.startMs + v.round()),
             record: false,
           ),
-          fmt: editorSecs,
         ),
         editorSlider(
           context: context,

@@ -49,6 +49,16 @@ class Exporter(private val ctx: Context) {
     companion object {
         const val MAX_GIF_FRAMES = 300
 
+        /** Media3 refuses more than 15 overlays in one [OverlayEffect]: the export of a long uncut clip with
+         * 16 marks always failed. */
+        const val MAX_OVERLAYS = 15
+
+        /** The same overlays, in the same drawing order, in groups Media3 accepts. */
+        internal fun <T> overlayGroups(all: List<T>): List<List<T>> = all.chunked(MAX_OVERLAYS)
+
+        /** Share of the progress bar for grabbing [n] freeze frames (they take a moment each). */
+        internal fun stillShare(n: Int): Float = (n * 0.01f).coerceAtMost(0.3f)
+
         /**
          * What [finish] reports once the copy is saved. Cancel can come while it is being saved (a long
          * video takes seconds to copy): then nothing is reported and the copy is removed again, so a
@@ -87,6 +97,9 @@ class Exporter(private val ctx: Context) {
         // files in the cache. Only one export runs at a time and this one has not made anything yet, so
         // whatever is there is left over: clear it, so a long video does not leave gigabytes behind.
         for (dir in listOf("export", "export_rev", "export_pip")) File(ctx.cacheDir, dir).deleteRecursively()
+        // Freeze frames are kept for a day, so exporting the same edit again is quick; they used to stay forever.
+        val old = System.currentTimeMillis() - 24 * 3600_000L
+        stillDir().listFiles()?.filter { it.lastModified() < old }?.forEach { it.delete() }
         val steps = ArrayList<PrepStep>()
         val revDir = File(ctx.cacheDir, "export_rev").also { it.mkdirs() }
         job.segments.filter { it.reverse && !it.isStill }.distinctBy { reverseKey(job, it) }.forEachIndexed { i, seg ->
@@ -149,19 +162,25 @@ class Exporter(private val ctx: Context) {
      * thread), then starts the Transformer back on the main thread, whose looper it reports to.
      */
     private fun run(job: ExportJob, cb: Callback, base: Float) {
+        val stills = job.segments.count { it.isStill && !it.blank }
+        val ready = base + (1f - base) * stillShare(stills)
         Thread({
             val composition = try {
                 // A recording made without sound gets no silent AAC track: the file stays video-only unless
                 // the person added music or a voice-over. Source recordings that DO have sound keep the
                 // forced track, so stills and blank gaps stay in sync.
                 val hasAudio = job.audioClips.isNotEmpty() || sourceHasAudio(job.sourceUri)
-                buildComposition(job, hasAudio)
+                buildComposition(job, hasAudio) { done ->
+                    if (stills > 0) main.post { if (!cancelled) cb.onProgress(base + (ready - base) * done / stills) }
+                }
+            } catch (_: Cancelled) {
+                return@Thread
             } catch (e: Throwable) {
                 // Also an OutOfMemoryError from a huge still: the export must fail, not hang or crash.
                 main.post { if (!cancelled) cb.onError("build_failed", e.javaClass.simpleName + ": " + e.message) }
                 return@Thread
             }
-            main.post { if (!cancelled) transform(job, cb, base, composition) }
+            main.post { if (!cancelled) transform(job, cb, ready, composition) }
         }, "esr-export-prepare").start()
     }
 
@@ -178,7 +197,7 @@ class Exporter(private val ctx: Context) {
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     polling = false
-                    finish(job, out, cb)
+                    finish(job, out, cb, base + (1f - base) * 0.5f)
                 }
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
@@ -213,7 +232,7 @@ class Exporter(private val ctx: Context) {
         pipPrep?.cancel()
     }
 
-    private fun finish(job: ExportJob, mp4: File, cb: Callback) {
+    private fun finish(job: ExportJob, mp4: File, cb: Callback, gifFrom: Float) {
         Thread({
             try {
                 val durationMs = job.segments.sumOf { it.outLenMs }
@@ -222,7 +241,7 @@ class Exporter(private val ctx: Context) {
                     val gif = File(mp4.parentFile, mp4.nameWithoutExtension + ".gif")
                     GifEncoder.encode(
                         mp4, gif, job.gifWidth, job.gifFps, MAX_GIF_FRAMES,
-                        progress = { p -> main.post { cb.onProgress(0.5f + p * 0.5f) } },
+                        progress = { p -> main.post { cb.onProgress(gifFrom + p * (1f - gifFrom)) } },
                         cancelled = { cancelled },
                     )
                     mp4.delete()
@@ -253,6 +272,9 @@ class Exporter(private val ctx: Context) {
 
     private fun reverseKey(job: ExportJob, seg: SegmentSpec) = "${seg.uri ?: job.sourceUri}|${seg.startMs}|${seg.endMs}"
 
+    /** Cancel was pressed while the composition was being built. */
+    private class Cancelled : Exception()
+
     private fun stillDir() = File(ctx.cacheDir, "export_stills")
 
     /** True when the source file carries an audio track (a recording made with sound). */
@@ -274,12 +296,16 @@ class Exporter(private val ctx: Context) {
         }
     }
 
-    private fun buildComposition(job: ExportJob, hasAudio: Boolean): Composition {
+    private fun buildComposition(job: ExportJob, hasAudio: Boolean, onStill: (Int) -> Unit): Composition {
         require(job.segments.isNotEmpty()) { "no segments" }
         val items = ArrayList<EditedMediaItem>()
         var outCursor = 0L
+        var stills = 0
         for (seg in job.segments) {
+            // Each freeze frame decodes a full-size picture: Cancel must not wait for all of them.
+            if (cancelled) throw Cancelled()
             items.addAll(itemsFor(job, seg, outCursor))
+            if (seg.isStill && !seg.blank) onStill(++stills)
             outCursor += seg.outLenMs
         }
         val sequences = ArrayList<EditedMediaItemSequence>()
@@ -385,7 +411,7 @@ class Exporter(private val ctx: Context) {
             if (c.endMs > winStart && c.startMs < winEnd) video.add(RegionEffect(c, clock))
         }
         val picture = pictureOverlays(job, winStart, winEnd, clock)
-        if (picture.isNotEmpty()) video.add(OverlayEffect(ImmutableList.copyOf(picture)))
+        for (g in overlayGroups(picture)) video.add(OverlayEffect(ImmutableList.copyOf(g)))
         val zooms = job.zooms.filter { it.endMs > winStart && it.startMs < winEnd }
         if (zooms.isNotEmpty()) video.add(ZoomTransformation(zooms, clock))
         if (pic.isCropped) {
@@ -400,7 +426,7 @@ class Exporter(private val ctx: Context) {
             )
         }
         val captions = captionOverlays(job, winStart, winEnd, clock)
-        if (captions.isNotEmpty()) video.add(OverlayEffect(ImmutableList.copyOf(captions)))
+        for (g in overlayGroups(captions)) video.add(OverlayEffect(ImmutableList.copyOf(g)))
         return video
     }
 
@@ -490,7 +516,7 @@ class Exporter(private val ctx: Context) {
                 )
             }
         }
-        return if (list.isEmpty()) emptyList() else listOf(OverlayEffect(ImmutableList.copyOf(list)))
+        return overlayGroups(list).map { OverlayEffect(ImmutableList.copyOf(it)) }
     }
 
     /** One audio-only sequence per music / voice-over track: a gap up to its start, then its clip(s). */

@@ -486,6 +486,8 @@ class _EditorStageState extends State<EditorStage> {
       return;
     }
     if (id == null) return;
+    // Playing hides the frame of a zoom: nothing to drag that the person can see.
+    if (c.playing && c.project.zooms.any((e) => e.id == id)) return;
     c.beginGesture();
     final p = c.project;
     _handle = _Handle.none;
@@ -926,7 +928,10 @@ class _EditorStageState extends State<EditorStage> {
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(child: framed),
-        if (selected != null) ..._selection(p, selected, g, cs),
+        // Playing shows the zoom itself, so its frame (drawn for the whole picture) goes.
+        if (selected != null &&
+            !(c.playing && p.zooms.any((z) => z.id == selected)))
+          ..._selection(p, selected, g, cs),
       ],
     );
   }
@@ -943,7 +948,9 @@ class _EditorStageState extends State<EditorStage> {
     final fw = g.fullW;
     final fh = g.fullH;
     final k = g.kPicture;
-    final zoomSelected = p.zooms.any((z) => z.id == selected);
+    // Being placed: the whole picture, to drag the frame on. While playing: what the video will show.
+    final zoomSelected =
+        !c.playing && p.zooms.any((z) => z.id == selected);
     final zoom = zoomSelected
         ? (scale: 1.0, cx: 0.5, cy: 0.5)
         : zoomAt(p.zooms, t);

@@ -898,5 +898,12 @@
   "iosCanBody": "Record this app's own screen with your voice; cut, constant speed, text, pictures, music and hand-placed marks; export the video.",
   "iosOnlyTitle": "Android only",
   "iosOnlyBody": "• Recording the screen while using other apps\n• Automatic marks at every tap\n• Floating dot, floating bar and countdown\n• Automatic and manual zoom, transitions\n• Blur, pixelate, spotlight; colour looks\n• Speed ramps, reverse, video in video\n• Automatic subtitles, voice-over recording, voice effects, GIF export",
-  "iosMore": "See details"
+  "iosMore": "See details",
+  "clipLengthLong": "Drag its edge on the timeline to change it.",
+  "coverFromStart": "From the start",
+  "coverToEnd": "To the end",
+  "markerRenumber": "Renumber 1, 2, 3",
+  "textLookAll": "Use this look for every text",
+  "textLookAllDone": "Changed the look of {n} other texts",
+  "@textLookAllDone": {"placeholders": {"n": {"type": "int"}}}
 }

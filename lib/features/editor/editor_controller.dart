@@ -664,8 +664,18 @@ class EditorController extends ChangeNotifier {
   }
 
   /// One undo step: change kind / colour / thickness of the picked marks (every mark when none picked).
-  void restyleMarkers({MarkerType? type, Color? color, double? thickness}) {
-    final ids = multiMarkerIds.isEmpty ? null : Set<String>.of(multiMarkerIds);
+  /// [only] limits it to that one mark, whatever is picked.
+  void restyleMarkers({
+    MarkerType? type,
+    Color? color,
+    double? thickness,
+    String? only,
+  }) {
+    final ids = only != null
+        ? {only}
+        : multiMarkerIds.isEmpty
+        ? null
+        : Set<String>.of(multiMarkerIds);
     _apply(
       AutoDirector.restyleMarkers(
         _project,
@@ -776,7 +786,13 @@ class EditorController extends ChangeNotifier {
   /// Writes the project now (also called when leaving the screen).
   Future<void> flush() async {
     _saveTimer?.cancel();
-    await store.save(_project);
+    try {
+      await store.save(_project);
+    } catch (e) {
+      // Phone storage full, for instance. The edit is still in memory: an export must go on (it waited
+      // here forever, "exporting" at 0 %), and the next change tries to save again.
+      debugPrint('esr.saveFailed $e');
+    }
   }
 
   // ---- cutting --------------------------------------------------------------------------------
@@ -1513,6 +1529,164 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- one item, less work ----------------------------------------------------------------------
+
+  /// True when the selected item can be copied. Not a caption track (one per video), a zoom (two at the
+  /// same time make no sense), music or a video in the corner.
+  bool get canDuplicateSelected {
+    final id = selectedId;
+    return id != null &&
+        (_project.markers.any((e) => e.id == id) ||
+            _project.texts.any((e) => e.id == id && e.cues == null) ||
+            _project.covers.any((e) => e.id == id) ||
+            _project.images.any((e) => e.id == id) ||
+            _project.shapes.any((e) => e.id == id));
+  }
+
+  /// A copy of the selected item, selected. With the playhead on the item the copy shows at the same time,
+  /// a little lower so both can be seen; elsewhere it starts at the playhead.
+  void duplicateSelectedOverlay() {
+    if (!canDuplicateSelected) return;
+    final id = selectedId!;
+    final p = _project;
+    final now = sourceMs;
+    ({int start, int end, double dy}) place(int start, int end, double low) {
+      if (now >= start && now <= end) {
+        return (start: start, end: end, dy: low + 0.06 <= 0.98 ? 0.06 : -0.06);
+      }
+      final at = _newSpan(end - start);
+      return (start: at.start, end: at.end, dy: 0);
+    }
+
+    double y(double v, double dy) => (v + dy).clamp(0.0, 1.0);
+    EditProject? next;
+    late String copy;
+    // Through the saved form: every property comes along, also ones added later.
+    for (final m in p.markers.where((e) => e.id == id)) {
+      copy = _newId('m');
+      final s = m.spec;
+      // A pen stroke is its points; the other kinds are their two corners. One shift for the whole mark,
+      // not limited per point: near an edge that squashed it.
+      final ys = s.type == MarkerType.pen
+          ? [for (final (i, v) in s.points.indexed) if (i.isOdd) v]
+          : [s.y0, s.y1];
+      final at = place(m.cueStartMs, m.endMs, ys.fold(0.0, math.max));
+      // A copy made by hand is not a touch that was heard.
+      final json = m.toJson()
+        ..remove('source')
+        ..remove('estimated')
+        ..remove('touchMs')
+        ..['id'] = copy;
+      next = p.upsertMarker(
+        MarkerItem.fromJson(json).copyWith(
+          // Away from the item the press itself lands on the playhead, as for a new mark.
+          cueStartMs: at.dy != 0
+              ? at.start
+              : math.max(0, at.start - MarkerTiming.cueMs),
+          spec: s.copyWith(
+            y0: s.y0 + at.dy,
+            y1: s.y1 + at.dy,
+            points: [
+              for (final (i, v) in s.points.indexed) i.isOdd ? v + at.dy : v,
+            ],
+            number: s.type == MarkerType.number ? p.nextStepNumber : s.number,
+          ),
+        ),
+      );
+    }
+    for (final e in p.texts.where((e) => e.id == id)) {
+      copy = _newId('t');
+      final at = place(e.startMs, e.endMs, e.y);
+      next = p.upsertText(
+        TextItem.fromJson(e.toJson()..['id'] = copy).copyWith(
+          startMs: at.start,
+          endMs: at.end,
+          y: y(e.y, at.dy),
+        ),
+      );
+    }
+    for (final e in p.covers.where((e) => e.id == id)) {
+      copy = _newId('c');
+      final low = math.max(e.y1, e.end?.bottom ?? 0);
+      final at = place(e.startMs, e.endMs, low);
+      // Moved up only as far as it stays inside the picture, so its size is kept.
+      final dy = math.max(at.dy, -math.min(e.y0, e.end?.top ?? 1));
+      next = p.upsertCover(
+        CoverItem.fromJson(e.toJson()..['id'] = copy).copyWith(
+          startMs: at.start,
+          endMs: at.end,
+          y0: e.y0 + dy,
+          y1: e.y1 + dy,
+          end: e.end?.shift(Offset(0, dy)),
+        ),
+      );
+    }
+    for (final e in p.images.where((e) => e.id == id)) {
+      copy = _newId('i');
+      final at = place(e.startMs, e.endMs, e.y);
+      next = p.upsertImage(
+        ImageItem.fromJson(e.toJson()..['id'] = copy).copyWith(
+          startMs: at.start,
+          endMs: at.end,
+          y: y(e.y, at.dy),
+        ),
+      );
+    }
+    for (final e in p.shapes.where((e) => e.id == id)) {
+      copy = _newId('s');
+      final at = place(e.startMs, e.endMs, e.y);
+      next = p.upsertShape(
+        ShapeItem.fromJson(e.toJson()..['id'] = copy).copyWith(
+          startMs: at.start,
+          endMs: at.end,
+          y: y(e.y, at.dy),
+        ),
+      );
+    }
+    if (next == null) return;
+    selectedId = copy;
+    _apply(next, action: EditAction.edit);
+  }
+
+  /// The plain texts (not captions) other than [t].
+  int otherTexts(TextItem t) =>
+      _project.texts.where((e) => e.id != t.id && e.cues == null).length;
+
+  /// Every plain text gets the look of [t] (font, colour, size, outline, box, shadow, effect), in one undo
+  /// step. Words, place, time and motion stay.
+  void applyTextLookToAll(TextItem t) => _apply(
+    _project.copyWith(
+      texts: [
+        for (final e in _project.texts)
+          e.cues != null || e.id == t.id
+              ? e
+              : e.copyWith(
+                  color: t.color,
+                  sizeU: t.sizeU,
+                  bold: t.bold,
+                  font: t.font,
+                  outline: t.outline,
+                  box: t.box,
+                  shadow: t.shadow,
+                  align: t.align,
+                  opacity: t.opacity,
+                  fx: t.fx,
+                ),
+      ],
+    ),
+    action: EditAction.text,
+  );
+
+  /// True when the step marks, in the order they appear, are not 1, 2, 3 (one was deleted or added between).
+  bool get stepsOutOfOrder =>
+      !identical(AutoDirector.renumberSteps(_project), _project);
+
+  /// Step marks become 1, 2, 3 again, with their captions.
+  void renumberSteps() => _apply(
+    AutoDirector.renumberSteps(_project),
+    action: EditAction.markers,
+  );
+
   void updateZoom(ZoomItem z, {bool record = true}) =>
       _apply(_project.upsertZoom(z), record: record, action: EditAction.clip);
 
@@ -2102,7 +2276,7 @@ class EditorController extends ChangeNotifier {
     _saveTimer?.cancel();
     _sub.cancel();
     // Fire and forget: the project must survive leaving the screen.
-    unawaited(store.save(_project));
+    unawaited(flush());
     super.dispose();
   }
 }

@@ -71,6 +71,16 @@ class AudioTrack {
     return own < room ? own : room;
   }
 
+  /// Place in the file heard [offsetMs] into the track. Repeating music starts again from the beginning
+  /// of the file after its first pass, exactly like the exporter (audioSequences in Exporter.kt).
+  int filePosAt(int offsetMs) {
+    final first = fileMs - trimStartMs;
+    if (!loop || kind != AudioKind.music || offsetMs < first || fileMs <= 0) {
+      return trimStartMs + offsetMs;
+    }
+    return (offsetMs - first) % fileMs;
+  }
+
   int endOutMs(int outMs) => startOutMs + playMs(outMs);
 
   /// Gain at [offsetMs] into the track. [duckRanges] are voice-over spans (output time) that lower music.

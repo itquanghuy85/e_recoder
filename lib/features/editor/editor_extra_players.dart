@@ -115,12 +115,12 @@ class ExtraPlayers extends ChangeNotifier {
       String id, {
       required int startOut,
       required int playLen,
-      required int trim,
+      required int Function(int offset) filePos,
       required double volume,
       required bool scrubFrame,
     }) async {
       final inside = out >= startOut && out < startOut + playLen;
-      final want = trim + (out - startOut);
+      final want = filePos(out - startOut);
       if (playing && inside) {
         final pos = v.value.position.inMilliseconds;
         final drift = (pos - want).abs();
@@ -154,15 +154,11 @@ class ExtraPlayers extends ChangeNotifier {
           a.id,
           startOut: a.startOutMs,
           playLen: len,
-          trim: a.trimStartMs,
+          filePos: a.filePosAt,
           volume: inside ? a.gainAt(out - a.startOutMs, len, duck) : 0,
           scrubFrame: false,
         ),
       );
-      // A looping music track restarts when the file ends.
-      if (playing && inside && a.loop && v.value.position >= v.value.duration) {
-        unawaited(v.seekTo(Duration(milliseconds: a.trimStartMs)));
-      }
     }
     for (final pip in p.pips.where((e) => e.isVideo)) {
       final v = pips[pip.id];
@@ -173,7 +169,7 @@ class ExtraPlayers extends ChangeNotifier {
           pip.id,
           startOut: pip.startOutMs,
           playLen: pip.playMs(total),
-          trim: pip.trimStartMs,
+          filePos: (o) => pip.trimStartMs + o,
           volume: pip.volume,
           scrubFrame: true,
         ),

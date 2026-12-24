@@ -1042,5 +1042,12 @@
   "iosCanBody": "Quay màn hình của chính ứng dụng này cùng giọng nói của bạn; cắt, đổi tốc độ cố định, thêm chữ, hình, nhạc và dấu đặt tay; xuất video.",
   "iosOnlyTitle": "Chỉ có trên Android",
   "iosOnlyBody": "• Quay màn hình khi dùng ứng dụng khác\n• Dấu tự động theo từng lần bấm\n• Dấu nổi, thanh nổi và đếm ngược\n• Phóng to tự động và thủ công, chuyển cảnh\n• Làm mờ, khảm, tô sáng vùng; bộ lọc màu\n• Tăng tốc dần, phát ngược, video lồng video\n• Phụ đề tự động, thu giọng thuyết minh, hiệu ứng giọng, xuất GIF",
-  "iosMore": "Xem chi tiết"
+  "iosMore": "Xem chi tiết",
+  "clipLengthLong": "Kéo mép khối trên dải để đổi.",
+  "coverFromStart": "Từ đầu video",
+  "coverToEnd": "Đến hết video",
+  "markerRenumber": "Đánh số lại 1, 2, 3",
+  "textLookAll": "Dùng kiểu này cho mọi chữ",
+  "textLookAllDone": "Đã đổi kiểu {n} chữ khác",
+  "@textLookAllDone": {"placeholders": {"n": {"type": "int"}}}
 }

@@ -100,6 +100,8 @@ Kết quả ghi vào `test-results\all_acceptance\results.csv` (cột: `group,fl
 | `e16_build_from_touches.yaml` | Dựng từ các lần chạm |
 | `e17_auto_captions.yaml` | Phụ đề tự động |
 | `e18_text_fx.yaml` | Hiệu ứng chữ |
+| `e20_many_items.yaml` | 16 chữ trong một đoạn vẫn xuất được |
+| `e21_item_actions.yaml` | Che đến hết video, nhân đôi, đổi loại dấu, một kiểu cho mọi chữ |
 
 ### P1 — Phụ đề / Caption
 

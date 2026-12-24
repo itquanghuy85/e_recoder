@@ -10,7 +10,7 @@ import '../../theme/app_tokens.dart';
 import '../marker/marker_inspector.dart';
 import 'edit_project.dart';
 import 'editor_controller.dart';
-import 'editor_tools.dart' show editorSecs, editorSlider, inspectorHeader;
+import 'editor_tools.dart' show editorSecs, editorSlider, inspectorHeader, itemLengthRow;
 import 'speech_sheet.dart';
 
 // ---- picture: rotate, crop, output shape, colour ----------------------------------------------
@@ -883,16 +883,13 @@ class _OverlayPanelState extends State<OverlayPanel> {
               set(im.copyWith(rotation: v.roundToDouble()), record: false),
           fmt: (v) => '${v.round()}°',
         ),
-        editorSlider(
+        itemLengthRow(
           context: context,
           c: c,
-          label: t.clipLength,
-          value: (im.endMs - im.startMs).toDouble(),
-          min: 500,
+          lengthMs: im.endMs - im.startMs,
           max: 15000,
           onChanged: (v) =>
               set(im.copyWith(endMs: im.startMs + v.round()), record: false),
-          fmt: editorSecs,
         ),
         MotionControls(
           motion: im.motion,
@@ -991,16 +988,13 @@ class _OverlayPanelState extends State<OverlayPanel> {
               set(sh.copyWith(rotation: v.roundToDouble()), record: false),
           fmt: (v) => '${v.round()}°',
         ),
-        editorSlider(
+        itemLengthRow(
           context: context,
           c: c,
-          label: t.clipLength,
-          value: (sh.endMs - sh.startMs).toDouble(),
-          min: 500,
+          lengthMs: sh.endMs - sh.startMs,
           max: 15000,
           onChanged: (v) =>
               set(sh.copyWith(endMs: sh.startMs + v.round()), record: false),
-          fmt: editorSecs,
         ),
         MotionControls(
           motion: sh.motion,

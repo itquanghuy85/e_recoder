@@ -2564,4 +2564,24 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get iosMore => 'See details';
+
+  @override
+  String get clipLengthLong => 'Drag its edge on the timeline to change it.';
+
+  @override
+  String get coverFromStart => 'From the start';
+
+  @override
+  String get coverToEnd => 'To the end';
+
+  @override
+  String get markerRenumber => 'Renumber 1, 2, 3';
+
+  @override
+  String get textLookAll => 'Use this look for every text';
+
+  @override
+  String textLookAllDone(int n) {
+    return 'Changed the look of $n other texts';
+  }
 }

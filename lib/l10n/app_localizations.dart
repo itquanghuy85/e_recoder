@@ -4776,6 +4776,42 @@ abstract class AppL10n {
   /// In vi, this message translates to:
   /// **'Xem chi tiết'**
   String get iosMore;
+
+  /// No description provided for @clipLengthLong.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kéo mép khối trên dải để đổi.'**
+  String get clipLengthLong;
+
+  /// No description provided for @coverFromStart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ đầu video'**
+  String get coverFromStart;
+
+  /// No description provided for @coverToEnd.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đến hết video'**
+  String get coverToEnd;
+
+  /// No description provided for @markerRenumber.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh số lại 1, 2, 3'**
+  String get markerRenumber;
+
+  /// No description provided for @textLookAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng kiểu này cho mọi chữ'**
+  String get textLookAll;
+
+  /// No description provided for @textLookAllDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã đổi kiểu {n} chữ khác'**
+  String textLookAllDone(int n);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

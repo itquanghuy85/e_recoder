@@ -621,14 +621,20 @@ abstract final class AutoDirector {
               : m.copyWith(spec: restyle(m.spec)),
       ],
     );
-    return type == MarkerType.number ? renumber(out) : out;
+    return type == MarkerType.number
+        ? _captionsFollow(p, renumber(out))
+        : out;
   }
 
   /// Step markers get 1, 2, 3 ... in the order they appear.
   static EditProject renumber(EditProject p) {
     final steps =
         p.markers.where((m) => m.spec.type == MarkerType.number).toList()
-          ..sort((a, b) => a.cueStartMs.compareTo(b.cueStartMs));
+          // As the viewer meets them: clips can be in another order than they were recorded.
+          ..sort((a, b) {
+            final d = p.sourceToOut(a.takeMs).compareTo(p.sourceToOut(b.takeMs));
+            return d != 0 ? d : a.cueStartMs.compareTo(b.cueStartMs);
+          });
     if (steps.isEmpty) return p;
     final byId = <String, int>{
       for (var i = 0; i < steps.length; i++) steps[i].id: i + 1,
@@ -641,6 +647,60 @@ abstract final class AutoDirector {
               : m,
       ],
     );
+  }
+
+  /// What the captions of [labelSteps] start with, in every language of the app: one made before the language
+  /// was changed is still recognised.
+  static const stepPrefixes = ['Bước ', 'Step '];
+
+  /// [renumber] plus the captions made by [labelSteps], which follow their marks; one whose mark is gone, or
+  /// is no longer a step, goes too. Words the person changed are left alone.
+  /// Returns [p] itself when the numbers are already right.
+  static EditProject renumberSteps(EditProject p) {
+    final next = renumber(p);
+    final same = {for (final m in p.markers) m.id: m.spec.number};
+    if (next.markers.every((m) => same[m.id] == m.spec.number)) return p;
+    return _captionsFollow(p, next, dropOrphans: true);
+  }
+
+  static Map<String, int> _stepNumbers(EditProject p) => {
+    for (final m in p.markers)
+      if (m.spec.type == MarkerType.number) m.id: m.spec.number,
+  };
+
+  /// [after] with the captions of steps showing the numbers its marks have now ([before]: the numbers the
+  /// captions were made for).
+  static EditProject _captionsFollow(
+    EditProject before,
+    EditProject after, {
+    bool dropOrphans = false,
+  }) {
+    final was = _stepNumbers(before);
+    final now = _stepNumbers(after);
+    return after.copyWith(
+      texts: [
+        for (final t in after.texts)
+          ?_follow(t, was, now, dropOrphans: dropOrphans),
+      ],
+    );
+  }
+
+  static TextItem? _follow(
+    TextItem t,
+    Map<String, int> was,
+    Map<String, int> now, {
+    required bool dropOrphans,
+  }) {
+    if (!t.id.startsWith('step_')) return t;
+    final id = t.id.substring(5);
+    final prefix = stepPrefixes.where((x) => t.text.startsWith(x)).firstOrNull;
+    if (prefix == null) return t;
+    final shown = int.tryParse(t.text.substring(prefix.length));
+    // Typed by the person: not a number, or not the one its mark had.
+    if (shown == null || (was[id] ?? shown) != shown) return t;
+    final n = now[id];
+    if (n == null) return dropOrphans ? null : t;
+    return n == shown ? t : t.copyWith(text: '$prefix$n');
   }
 
   /// Where the viewer should look for a marker: same rule as the native renderer's anchor.
