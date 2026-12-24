@@ -71,11 +71,12 @@ void main() {
   });
   tearDown(() => c.dispose());
 
-  test('Basic is the five everyday tools (Export is the sixth tab); Advanced adds six', () {
+  test('Basic is the six everyday tools (Export is the seventh tab); Advanced adds five', () {
     expect(basicTools, [
       EditorTool.cut,
       EditorTool.marker,
       EditorTool.text,
+      EditorTool.cover,
       EditorTool.speed,
       EditorTool.audio,
     ]);
@@ -83,7 +84,6 @@ void main() {
       EditorTool.transition,
       EditorTool.picture,
       EditorTool.overlay,
-      EditorTool.cover,
       EditorTool.zoom,
       EditorTool.auto,
     ]);
@@ -91,7 +91,7 @@ void main() {
     expect({...basicTools, ...advancedTools}, EditorTool.values.toSet());
   });
 
-  testWidgets('Basic shows six tabs and hides the advanced tools', (
+  testWidgets('Basic shows seven tabs and hides the advanced tools', (
     tester,
   ) async {
     await tester.pumpWidget(_host(c, advanced: false));
@@ -99,6 +99,7 @@ void main() {
       'tool_cut',
       'tool_marker',
       'tool_text',
+      'tool_cover',
       'tool_speed',
       'tool_audio',
       'tool_export',
@@ -156,5 +157,24 @@ void main() {
       heights.add(tester.getSize(find.byType(EditorTools)).height);
     }
     expect(heights.length, 1);
+  });
+
+  // On the Oppo (423 dp, 135 % text) the last kind of cover was off the right edge.
+  testWidgets('every kind of cover is on the screen with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(423 * 2.55, 941 * 2.55);
+    tester.view.devicePixelRatio = 2.55;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    c.addCover();
+    await tester.pumpWidget(_host(c, advanced: false, tool: EditorTool.cover));
+    for (final s in CoverStyle.values) {
+      final chip = find.bySemanticsIdentifier('cover_style_${s.name}');
+      expect(chip, findsOneWidget, reason: s.name);
+      expect(tester.getRect(chip).right, lessThanOrEqualTo(423), reason: s.name);
+    }
+    await tester.pump(const Duration(milliseconds: 20)); // the autosave
   });
 }

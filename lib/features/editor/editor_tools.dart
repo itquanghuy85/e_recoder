@@ -57,11 +57,12 @@ enum EditorTool {
   auto,
 }
 
-/// What a new person sees: the everyday tools. Export is the sixth tab (the same as the button on top).
+/// What a new person sees: the everyday tools, covering private details included. Export is the seventh tab (the same as the button on top).
 const basicTools = [
   EditorTool.cut,
   EditorTool.marker,
   EditorTool.text,
+  EditorTool.cover,
   EditorTool.speed,
   EditorTool.audio,
 ];
@@ -72,7 +73,6 @@ const advancedTools = [
   EditorTool.transition,
   EditorTool.picture,
   EditorTool.overlay,
-  EditorTool.cover,
   EditorTool.zoom,
   EditorTool.auto,
 ];
@@ -1540,15 +1540,12 @@ class _CoverPanel extends StatelessWidget {
           ),
           fmt: editorSecs,
         ),
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: CoverStyle.values.length,
-            separatorBuilder: (_, _) => const SizedBox(width: Space.xs),
-            itemBuilder: (_, i) {
-              final s = CoverStyle.values[i];
-              return Semantics(
+        // Wraps instead of scrolling sideways: with large text the last kind was off the screen.
+        Wrap(
+          spacing: Space.xs,
+          children: [
+            for (final s in CoverStyle.values)
+              Semantics(
                 identifier: 'cover_style_${s.name}',
                 child: ChoiceChip(
                   visualDensity: VisualDensity.compact,
@@ -1557,9 +1554,8 @@ class _CoverPanel extends StatelessWidget {
                   selected: sel.style == s,
                   onSelected: (_) => c.updateCover(sel.copyWith(style: s)),
                 ),
-              );
-            },
-          ),
+              ),
+          ],
         ),
         Semantics(
           identifier: 'cover_move',

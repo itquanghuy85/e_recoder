@@ -3,12 +3,12 @@ name: Helper - switch the editor to Advanced when the advanced tools are hidden
 tags:
   - helper
 ---
-# The editor opens in Basic mode. Flows that use the advanced tools (transition, picture, overlay, cover,
+# The editor opens in Basic mode. Flows that use the advanced tools (transition, picture, overlay,
 # zoom, auto) call this first: it switches to Advanced when those tools are hidden, and does nothing otherwise.
 - runFlow:
     when:
       notVisible:
-        id: "tool_cover"
+        id: "tool_zoom"
     commands:
       # The Basic/Advanced row sits at the bottom of the tools panel; on a short screen (or under a
       # snackbar) it has to be scrolled into view first.

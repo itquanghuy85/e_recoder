@@ -4360,7 +4360,7 @@ abstract class AppL10n {
   /// No description provided for @editorModeHintBasic.
   ///
   /// In vi, this message translates to:
-  /// **'Đủ để cắt, thêm dấu và chữ. Cần hiệu ứng? Chọn Nâng cao.'**
+  /// **'Đủ để cắt, thêm dấu, chữ và che vùng. Cần hiệu ứng? Chọn Nâng cao.'**
   String get editorModeHintBasic;
 
   /// No description provided for @editorModeHintAdvanced.

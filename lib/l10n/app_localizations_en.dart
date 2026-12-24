@@ -2324,7 +2324,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get editorModeHintBasic =>
-      'Enough to cut, mark and add text. Need effects? Choose Advanced.';
+      'Enough to cut, mark, add text and cover areas. Need effects? Choose Advanced.';
 
   @override
   String get editorModeHintAdvanced =>

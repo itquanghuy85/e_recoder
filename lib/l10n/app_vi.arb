@@ -953,7 +953,7 @@
   "toolExport": "Xuất",
   "editorModeBasic": "Cơ bản",
   "editorModeAdvanced": "Nâng cao",
-  "editorModeHintBasic": "Đủ để cắt, thêm dấu và chữ. Cần hiệu ứng? Chọn Nâng cao.",
+  "editorModeHintBasic": "Đủ để cắt, thêm dấu, chữ và che vùng. Cần hiệu ứng? Chọn Nâng cao.",
   "editorModeHintAdvanced": "Hiện đủ công cụ. Về Cơ bản vẫn giữ mọi thứ đã làm.",
   "modeTutorial": "Hướng dẫn",
   "modeGame": "Game",

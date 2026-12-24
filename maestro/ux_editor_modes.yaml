@@ -14,8 +14,8 @@ tags:
     id: "editor_mode_advanced"
 - tapOn:
     id: "editor_mode_basic"
-- assertVisible: {text: "Đủ để cắt, thêm dấu và chữ.*", optional: true}
-# 1. Basic is the default: five tools and Export, nothing advanced, and the line that explains it.
+- assertVisible: {text: "Đủ để cắt, thêm dấu.*", optional: true}
+# 1. Basic is the default: six tools (Cover among them) and Export, nothing advanced, and the line that explains it.
 - assertVisible:
     id: "tool_cut"
 - assertVisible:
@@ -28,7 +28,7 @@ tags:
     id: "tool_audio"
 - assertVisible:
     id: "tool_export"
-- assertNotVisible:
+- assertVisible:
     id: "tool_cover"
 - assertNotVisible:
     id: "tool_zoom"
@@ -64,7 +64,7 @@ tags:
 # 4. Advanced -> Basic: the advanced tools hide, the edit (text, marks, zooms, speed) stays.
 - tapOn:
     id: "editor_mode_basic"
-- assertNotVisible:
+- assertVisible:
     id: "tool_cover"
 - assertNotVisible:
     id: "tool_zoom"
@@ -90,14 +90,14 @@ tags:
 - runFlow: helpers/open_latest_recording.yaml
 - runFlow: helpers/ensure_tools_open.yaml
 - assertVisible:
-    id: "tool_cover"
+    id: "tool_zoom"
 - takeScreenshot: modes_6_advanced_remembered
 - tapOn:
     id: "editor_mode_basic"
 - runFlow: helpers/open_latest_recording.yaml
 - runFlow: helpers/ensure_tools_open.yaml
 - assertNotVisible:
-    id: "tool_cover"
+    id: "tool_zoom"
 - assertVisible:
     id: "tool_export"
 - takeScreenshot: modes_7_basic_remembered

@@ -2321,7 +2321,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get editorModeHintBasic =>
-      'Đủ để cắt, thêm dấu và chữ. Cần hiệu ứng? Chọn Nâng cao.';
+      'Đủ để cắt, thêm dấu, chữ và che vùng. Cần hiệu ứng? Chọn Nâng cao.';
 
   @override
   String get editorModeHintAdvanced =>
