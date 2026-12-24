@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// What a touch turned out to be once the whole recording is looked at.
 /// [tap]: a press that means something (button, menu, switch). [input]: one key of a typing burst.
 /// [swipe]: a scroll or drag. [noise]: a stray or repeated touch that is not worth a mark.
@@ -170,7 +172,7 @@ abstract final class TouchClassifier {
         run.add(k);
         j = k;
       }
-      if (run.length >= minKeys) {
+      if (run.length >= minKeys && !_isEdgeColumn([for (final r in run) sorted[r]])) {
         for (final r in run) {
           kinds[r] = TouchKind.input;
           groups[r] = nextGroup;
@@ -196,9 +198,24 @@ abstract final class TouchClassifier {
     ];
   }
 
-  /// Only touches whose place is known can be told to be on the keyboard.
+  /// Only touches whose place is known can be told to be on the keyboard. A key leaves the page as it is:
+  /// a touch that soon changes the screen is a menu row or a button.
   static bool _isKey(RawTouch t, TouchKind k) =>
-      k == TouchKind.tap && t.hasPosition && t.y! >= keyboardTop;
+      k == TouchKind.tap &&
+      t.hasPosition &&
+      t.y! >= keyboardTop &&
+      !(t.changeMs != null && t.changeMs! - t.tMs <= opensMs);
+  static const opensMs = 1000;
+
+  /// Touches straight above each other at the very side of the screen: switches of a list or its letter
+  /// index. Columns further in stay typing, they can be a PIN (2-5-8-0).
+  static bool _isEdgeColumn(List<RawTouch> run) {
+    final xs = [for (final t in run) t.x!];
+    final ys = [for (final t in run) t.y!];
+    final lo = xs.reduce(math.min), hi = xs.reduce(math.max);
+    final tall = ys.reduce(math.max) - ys.reduce(math.min) >= 0.04;
+    return tall && hi - lo <= 0.04 && (hi <= 0.1 || lo >= 0.88);
+  }
 }
 
 /// One merged freeze: where and for how long (source time).

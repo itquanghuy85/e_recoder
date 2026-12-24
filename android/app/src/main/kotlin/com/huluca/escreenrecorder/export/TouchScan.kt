@@ -211,15 +211,24 @@ object TouchScan {
             var transition = false
             // "Show taps" on: Android draws a small round dot right where the finger lands, in a single
             // frame step. That is exact, so it wins over any guess from how the app reacted.
+            var dotMs = t
+            val last = sorted.lastOrNull { it < t } ?: Long.MIN_VALUE / 2
+            // The heard time can be a little late; the dot of the touch before must not be taken for this one.
+            val dotFrom = maxOf(t - DOT_EARLY_MS, last + DOT_WINDOW_MS / 2).coerceAtMost(t - 60)
             var prev: LumaDecoder.Frame? = null
             for (f in frames) {
                 val p = prev
                 prev = f
-                if (!dots || f.ms <= t - 60 || f.ms > t + DOT_WINDOW_MS || p == null || p.w != f.w || p.h != f.h) continue
-                val dot = patch(p.luma, f.luma, f.w, f.h)
-                if (dot != null && dot[1] > BAR_TOP && dot[1] < 1 - BAR_BOTTOM) {
+                if (!dots || f.ms <= dotFrom || f.ms > t + DOT_WINDOW_MS || p == null || p.w != f.w || p.h != f.h) continue
+                // The shape first: it also sees a pale dot on a white page, on text or on a row that lights up. The
+                // loose patch is for phones that draw their dot in another way.
+                val seenAgain = frames.filter { it.ms > f.ms && it.ms <= f.ms + 70 && it.w == f.w && it.h == f.h }
+                val dot = TouchDot.find(p.luma, f.luma, f.w, f.h, seenAgain.map { it.luma })
+                    ?: patch(p.luma, f.luma, f.w, f.h)?.takeIf { f.ms > t - 60 && it[1] < 1 - BAR_BOTTOM }
+                if (dot != null && dot[1] > BAR_TOP) {
                     spot = dot
                     fromDot = true
+                    dotMs = f.ms
                     // Up to the next touch only: another finger's dot is not this one having moved.
                     val end = minOf(f.ms + FOLLOW_MS, if (next == Long.MAX_VALUE) next else next - 60)
                     travelled = dotTravelled(p, f, dot, frames.filter { it.ms > f.ms && it.ms <= end })
@@ -249,8 +258,11 @@ object TouchScan {
             }
             // A swipe moves the page at once (within a frame or two of the finger landing); a tap only
             // changes the page after the finger lifts. A swipe also leaves no small spot, just motion. With the
-            // finger's dot in the picture, the dot says it: a swipe carries it away, a tap leaves it in place.
-            val swipe = travelled || (changeMs in (t + 1)..(t + SWIPE_CHANGE_MS)) || (spot == null && isScroll(frames, t))
+            // finger's dot in the picture, the dot says it: a swipe carries it away, a tap leaves it in place. A page
+            // that opens at once is then no swipe, only one that scrolls up or down that early is.
+            val quick = changeMs in (t + 1)..(t + SWIPE_CHANGE_MS)
+            val swipe = travelled || (if (fromDot) scrolledAtOnce(frames, before, dotMs) else quick) ||
+                (spot == null && isScroll(frames, t))
             com.huluca.escreenrecorder.DiagLog.log(
                 "locate",
                 "t=$t swipe=$swipe dot=$fromDot travelled=$travelled frames=${frames.size} ${frames.first().ms}..${frames.last().ms} " +
@@ -266,6 +278,20 @@ object TouchScan {
                 "via" to if (fromDot) "dot" else if (spot != null) "react" else "none",
             )
         }
+    }
+
+    /** The page moved up or down as one piece, and further still later, while a tap's finger would not be up yet. */
+    private fun scrolledAtOnce(frames: List<LumaDecoder.Frame>, base: LumaDecoder.Frame, dotMs: Long): Boolean {
+        var far = 0
+        for (f in frames) {
+            if (f.ms <= dotMs || f.ms > dotMs + SWIPE_CHANGE_MS || f.w != base.w || f.h != base.h) continue
+            if (changedBlocks(base.luma, f.luma, f.w, f.h) < SCREEN_CHANGE) continue
+            val s = shiftOf(base.luma, f.luma, f.w, f.h) ?: continue
+            if (s[1] == 0) continue
+            if (far != 0 && s[1] * far > 0 && abs(s[1]) > abs(far)) return true
+            if (far == 0) far = s[1]
+        }
+        return false
     }
 
     /** A swipe is not a press: no small spot reacts, but the whole picture keeps moving right after the touch. */
@@ -618,6 +644,7 @@ object TouchScan {
     private const val REACT_MAX = 0.35
     private const val GROW_MS = 150L
     private const val DOT_WINDOW_MS = 300L
+    private const val DOT_EARLY_MS = 160L
     private const val REACT_WINDOW_MS = 400L
     private const val BAR_TOP = 0.045
     private const val BAR_BOTTOM = 0.035

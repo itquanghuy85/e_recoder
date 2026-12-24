@@ -64,6 +64,28 @@ void main() {
       expect(e.map((x) => x.group).toSet(), {1, 2});
     });
 
+    test('menu rows low on the screen that open pages are taps', () {
+      final e = TouchClassifier.classify([
+        for (var i = 0; i < 4; i++)
+          RawTouch(tMs: 1000 + i * 1200, x: 0.4, y: 0.6 + i * 0.08, changeMs: 1300 + i * 1200),
+      ]);
+      expect(e.every((x) => x.kind == TouchKind.tap), isTrue);
+    });
+
+    test('switches down the side of a list are taps', () {
+      final e = TouchClassifier.classify([
+        for (var i = 0; i < 4; i++) _t(1000 + i * 900, 0.91, 0.6 + i * 0.08),
+      ]);
+      expect(e.every((x) => x.kind == TouchKind.tap), isTrue);
+    });
+
+    test('a PIN typed down one column of the keypad stays typing', () {
+      final e = TouchClassifier.classify([
+        for (var i = 0; i < 4; i++) _t(1000 + i * 400, 0.5, 0.6 + i * 0.09),
+      ]);
+      expect(e.every((x) => x.kind == TouchKind.input), isTrue);
+    });
+
     test('touches without a position are never typing', () {
       final e = TouchClassifier.classify([
         for (var i = 0; i < 6; i++) RawTouch(tMs: 1000 + i * 300),
