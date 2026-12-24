@@ -36,7 +36,10 @@ object TouchScan {
         fun toMap(): Map<String, Any?> = mapOf("tMs" to tMs, "x" to x, "y" to y, "durMs" to durMs, "dist" to dist)
     }
 
-    /** The single small round patch that differs between two frames, as fractions of the frame; else null. */
+    /**
+     * The single small round patch that differs between two frames: its centre as fractions of the frame,
+     * then its width and height in pixels; null when there is no such patch.
+     */
     internal fun patch(a: IntArray, b: IntArray, w: Int = W, h: Int = H): DoubleArray? {
         if (a.size != b.size || a.size != w * h) return null
         val changed = BooleanArray(a.size)
@@ -77,7 +80,9 @@ object TouchScan {
             val bh = y1 - y0 + 1
             val round = bw <= MAX_SIDE && bh <= MAX_SIDE && area >= MIN_AREA &&
                 area.toDouble() / (bw * bh) >= MIN_FILL && max(bw, bh).toDouble() / minOf(bw, bh) <= 1.7
-            if (round) best = doubleArrayOf((sx.toDouble() / area + 0.5) / w, (sy.toDouble() / area + 0.5) / h)
+            if (round) {
+                best = doubleArrayOf((sx.toDouble() / area + 0.5) / w, (sy.toDouble() / area + 0.5) / h, bw.toDouble(), bh.toDouble())
+            }
         }
         return if (found == 1) best else null
     }
@@ -201,6 +206,7 @@ object TouchScan {
             }
             var spot: DoubleArray? = null
             var fromDot = false
+            var travelled = false
             var changeMs = -1L
             var transition = false
             // "Show taps" on: Android draws a small round dot right where the finger lands, in a single
@@ -211,7 +217,14 @@ object TouchScan {
                 prev = f
                 if (!dots || f.ms <= t - 60 || f.ms > t + DOT_WINDOW_MS || p == null || p.w != f.w || p.h != f.h) continue
                 val dot = patch(p.luma, f.luma, f.w, f.h)
-                if (dot != null && dot[1] > BAR_TOP && dot[1] < 1 - BAR_BOTTOM) { spot = dot; fromDot = true; break }
+                if (dot != null && dot[1] > BAR_TOP && dot[1] < 1 - BAR_BOTTOM) {
+                    spot = dot
+                    fromDot = true
+                    // Up to the next touch only: another finger's dot is not this one having moved.
+                    val end = minOf(f.ms + FOLLOW_MS, if (next == Long.MAX_VALUE) next else next - 60)
+                    travelled = dotTravelled(p, f, dot, frames.filter { it.ms > f.ms && it.ms <= end })
+                    break
+                }
             }
             for (f in frames) {
                 if (f.ms <= t || f.w != before.w || f.h != before.h) continue
@@ -235,11 +248,12 @@ object TouchScan {
                 if ((spot != null || transition) && changeMs >= 0) break
             }
             // A swipe moves the page at once (within a frame or two of the finger landing); a tap only
-            // changes the page after the finger lifts. A swipe also leaves no small spot, just motion.
-            val swipe = (changeMs in (t + 1)..(t + SWIPE_CHANGE_MS)) || (spot == null && isScroll(frames, t))
+            // changes the page after the finger lifts. A swipe also leaves no small spot, just motion. With the
+            // finger's dot in the picture, the dot says it: a swipe carries it away, a tap leaves it in place.
+            val swipe = travelled || (changeMs in (t + 1)..(t + SWIPE_CHANGE_MS)) || (spot == null && isScroll(frames, t))
             com.huluca.escreenrecorder.DiagLog.log(
                 "locate",
-                "t=$t swipe=$swipe frames=${frames.size} ${frames.first().ms}..${frames.last().ms} " +
+                "t=$t swipe=$swipe dot=$fromDot travelled=$travelled frames=${frames.size} ${frames.first().ms}..${frames.last().ms} " +
                     "before=${before.ms} spot=${spot?.joinToString { "%.2f".format(it) }} change=$changeMs " +
                     "mean=${before.luma.average().toInt()} size=${before.w}x${before.h} " +
                     "maxDiff=${frames.maxOf { f -> if (f.luma.size != before.luma.size) 0 else f.luma.indices.count { abs(f.luma[it] - before.luma[it]) > REACT_DIFF } }}",
@@ -265,6 +279,163 @@ object TouchScan {
         }
         return moving >= 2
     }
+
+    /**
+     * Whether the finger's dot, first seen in [first] at [dot], moved away in the frames [after] it. [base] is the
+     * frame just before it landed. Without a clear answer: false (losing a real tap is as bad as marking a swipe).
+     *
+     * On a still page the dot is simply found again further off, and further still in a later frame; something
+     * else that appears (a typed digit, a highlight) stays where it is. On a page that scrolls, the page's own
+     * shift is undone first ([shiftOf]) and the dot must be found where the page would have carried it. A tap
+     * that opens a sliding page moves the page too, but its dot stays behind or is gone.
+     */
+    internal fun dotTravelled(
+        base: LumaDecoder.Frame,
+        first: LumaDecoder.Frame,
+        dot: DoubleArray,
+        after: List<LumaDecoder.Frame>,
+    ): Boolean {
+        val w = base.w
+        val h = base.h
+        val x0 = dot[0] * w - 0.5
+        val y0 = dot[1] * h - 0.5
+        val side = max(dot[2], dot[3])
+        val lx = Math.round(x0).toInt()
+        val ly = Math.round(y0).toInt()
+        val strength = residual(base.luma, first.luma, w, h, lx, ly, 0, 0)
+        var far = 0.0
+        var carried: IntArray? = null
+        var looked = Long.MIN_VALUE / 2
+        for (f in after) {
+            if (f.w != w || f.h != h) continue
+            val now = patch(base.luma, f.luma, w, h)
+            if (now != null) {
+                val d = hypot(now[0] * w - 0.5 - x0, now[1] * h - 0.5 - y0)
+                if (max(now[2], now[3]) in side * 0.6..side * 1.5 && d >= MOVE_PX) {
+                    val left = residual(base.luma, f.luma, w, h, lx, ly, 0, 0) < strength / 3
+                    if (far > 0 && d >= far + 2 && left) return true
+                    if (far == 0.0) far = d
+                }
+                continue
+            }
+            // Matching the page costs a few million comparisons: a frame every 60 ms is enough.
+            if (f.ms - looked < 60) continue
+            looked = f.ms
+            val s = shiftOf(base.luma, f.luma, w, h) ?: continue
+            val c = carried
+            if (!dotCarried(base.luma, f.luma, w, h, lx, ly, s, strength)) continue
+            if (c != null && s[0] * c[0] + s[1] * c[1] > 0 && abs(s[0] + s[1]) >= abs(c[0] + c[1]) + 2) return true
+            if (c == null) carried = s
+        }
+        return false
+    }
+
+    /** The mean difference of a 7 x 7 square of [b] around ([cx], [cy]) from [a] moved by ([sx], [sy]). */
+    private fun residual(a: IntArray, b: IntArray, w: Int, h: Int, cx: Int, cy: Int, sx: Int, sy: Int): Double {
+        var sum = 0L
+        var n = 0
+        for (y in cy - 3..cy + 3) for (x in cx - 3..cx + 3) {
+            val ax = x - sx
+            val ay = y - sy
+            if (x !in 0 until w || y !in 0 until h || ax !in 0 until w || ay !in 0 until h) continue
+            sum += abs(b[y * w + x] - a[ay * w + ax])
+            n++
+        }
+        return if (n < 25) 0.0 else sum.toDouble() / n
+    }
+
+    /**
+     * With the page's shift [s] undone, the dot is what is left over: near where the page carried it (the page
+     * starts a little after the finger, so up to 4 px further on), and not where it landed.
+     */
+    private fun dotCarried(a: IntArray, b: IntArray, w: Int, h: Int, lx: Int, ly: Int, s: IntArray, strength: Double): Boolean {
+        val ux = Integer.signum(s[0])
+        val uy = Integer.signum(s[1])
+        var there = 0.0
+        for (along in 0..4) for (across in -3..3) {
+            val x = lx + s[0] + ux * along + abs(uy) * across
+            val y = ly + s[1] + uy * along + abs(ux) * across
+            there = max(there, residual(a, b, w, h, x, y, s[0], s[1]))
+        }
+        return there >= strength * 0.6 && there >= 2.0 * s[2] &&
+            residual(a, b, w, h, lx, ly, s[0], s[1]) <= there / 2
+    }
+
+    /**
+     * How far the page moved from [a] to [b], as (dx, dy, what is left when it is undone), up or down or
+     * sideways; null when it did not move as one piece. Every block of [a] that changed and has something in it
+     * looks for itself in [b]; most must agree. New content (another page, a keyboard) finds nothing.
+     */
+    internal fun shiftOf(a: IntArray, b: IntArray, w: Int, h: Int): IntArray? {
+        val blocks = ArrayList<IntArray>()
+        val zero = ArrayList<Int>()
+        for (y in (h * BAR_TOP).toInt()..(h * (1 - BAR_BOTTOM)).toInt() - BLOCK_H step BLOCK_H) {
+            for (x in 0..w - BLOCK_W step BLOCK_W) {
+                var lo = 255
+                var hi = 0
+                for (yy in y until y + BLOCK_H) for (xx in x until x + BLOCK_W) {
+                    val v = a[yy * w + xx]
+                    if (v < lo) lo = v
+                    if (v > hi) hi = v
+                }
+                if (hi - lo < DIFF) continue
+                val still = blockError(a, b, w, h, x, y, 0, 0, Int.MAX_VALUE)
+                if (still < BLOCK_DIFF * BLOCK_W * BLOCK_H) continue
+                blocks += intArrayOf(x, y)
+                zero += still
+            }
+        }
+        if (blocks.size < MIN_VOTES) return null
+        var best: IntArray? = null
+        var bestVotes = 0
+        for (vertical in booleanArrayOf(true, false)) {
+            val reach = if (vertical) 40 else 30
+            val found = IntArray(blocks.size)
+            val errs = IntArray(blocks.size)
+            val votes = IntArray(2 * reach + 1)
+            for ((i, p) in blocks.withIndex()) {
+                var low = zero[i] / 2
+                // Nearest first: rows of one height match at several distances, and the smallest is the move.
+                for (d in 1..reach) for (s in intArrayOf(d, -d)) {
+                    val e = if (vertical) blockError(a, b, w, h, p[0], p[1], 0, s, low) else blockError(a, b, w, h, p[0], p[1], s, 0, low)
+                    if (e < low) {
+                        low = e
+                        found[i] = s
+                        errs[i] = e
+                    }
+                }
+                if (found[i] != 0) votes[found[i] + reach]++
+            }
+            val top = votes.indices.maxByOrNull { votes[it] } ?: continue
+            val s = top - reach
+            val agree = blocks.indices.filter { found[it] != 0 && abs(found[it] - s) <= 1 }
+            if (abs(s) < 3 || agree.size <= bestVotes || agree.size < MIN_VOTES || agree.size < blocks.size * 0.6) continue
+            bestVotes = agree.size
+            val left = agree.map { errs[it] }.sorted()[agree.size / 2] / (BLOCK_W * BLOCK_H)
+            best = if (vertical) intArrayOf(0, s, left) else intArrayOf(s, 0, left)
+        }
+        return best
+    }
+
+    /** Summed difference between a block of [a] and the same block of [b] moved by ([sx], [sy]); gives up at [limit]. */
+    private fun blockError(a: IntArray, b: IntArray, w: Int, h: Int, x: Int, y: Int, sx: Int, sy: Int, limit: Int): Int {
+        if (x + sx < 0 || x + sx + BLOCK_W > w || y + sy < 0 || y + sy + BLOCK_H > h) return Int.MAX_VALUE
+        var sum = 0
+        for (yy in y until y + BLOCK_H) {
+            for (xx in x until x + BLOCK_W) sum += abs(a[yy * w + xx] - b[(yy + sy) * w + xx + sx])
+            if (sum >= limit) return sum
+        }
+        return sum
+    }
+
+    // The dot is followed this long after it lands: a slow swipe has gone well past the touch slop by then.
+    private const val FOLLOW_MS = 600L
+
+    // 5 of 108 px is about 18 dp on a phone: past what a trembling finger does (Android's touch slop is 8 dp).
+    private const val MOVE_PX = 5.0
+
+    // Fewer blocks than this agreeing on a shift is a detail moving, not the page.
+    private const val MIN_VOTES = 8
 
     private const val SWIPE_DIST = 0.1
     private const val SWIPE_CHANGE_MS = 120L
