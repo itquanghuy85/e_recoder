@@ -691,6 +691,16 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Source time the picture should show instead of the playhead's while an edge is being trimmed (null =
+  /// the playhead): cutting without seeing the frame at the cut is guesswork.
+  int? peekSourceMs;
+
+  void peek(int? sourceMs) {
+    if (peekSourceMs == sourceMs) return;
+    peekSourceMs = sourceMs;
+    notifyListeners();
+  }
+
   void setPlaying(bool v) {
     if (playing == v) return;
     playing = v;
@@ -705,7 +715,8 @@ class EditorController extends ChangeNotifier {
     EditAction action = EditAction.edit,
   }) {
     if (identical(next, _project)) return;
-    if (record) {
+    if (record || _gesturePending) {
+      _gesturePending = false;
       _undo.add(_project);
       _undoActions.add(action);
       if (_undo.length > 60) {
@@ -1471,17 +1482,11 @@ class EditorController extends ChangeNotifier {
     _apply(_project.removeOverlay(id), action: EditAction.edit);
   }
 
-  /// A drag/slider gesture is many updates: record one undo step at its start.
-  void beginGesture() {
-    _undo.add(_project);
-    _undoActions.add(EditAction.edit);
-    if (_undo.length > 60) {
-      _undo.removeAt(0);
-      _undoActions.removeAt(0);
-    }
-    _redo.clear();
-    _redoActions.clear();
-  }
+  /// A drag/slider gesture is many updates: one undo step, recorded with its first change. A touch that
+  /// changes nothing leaves the history alone (it used to add an empty step and wipe Redo).
+  void beginGesture() => _gesturePending = true;
+
+  bool _gesturePending = false;
 
   /// Puts a saved style on this edit as one undoable step.
   void applyTemplate(ProjectTemplate t) {

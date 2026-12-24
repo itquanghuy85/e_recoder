@@ -89,6 +89,9 @@ class ViewZoom {
     required Size box,
   }) {
     final s = scale.clamp(minScale, maxScale).toDouble();
+    // At 1x the whole picture is in view: there is nothing to pan to. A one-finger drag used to push it
+    // out of its frame, over the buttons, with no way back.
+    if (s <= 1.001) return const ViewZoom();
     final o = focal - q * s;
     return ViewZoom(
       s,

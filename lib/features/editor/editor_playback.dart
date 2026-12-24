@@ -66,6 +66,11 @@ class PlaybackDriver {
   int _i = 0;
   int _segStartOut = 0;
 
+  /// The playhead as this driver last left it. Anything else found there is a person's seek (a tap on the
+  /// timeline, the step buttons, the full-screen slider): playback goes on from it instead of pulling the
+  /// playhead back. Not while a voice is being recorded: the take has to stay in step with the picture.
+  int _lastOut = 0;
+
   // wall clock of a still / reversed segment
   int _wallBase = 0;
   int _wallStart = 0;
@@ -122,6 +127,7 @@ class PlaybackDriver {
     if (c.playing) return;
     if (c.outMs >= _p.outDurationMs - 50) c.seekOut(0);
     c.setPlaying(true);
+    _lastOut = c.outMs;
     await _enter(_p.segmentAtOut(c.outMs), c.outMs);
     await onExtraPlay?.call(c.outMs);
     _timer?.cancel();
@@ -192,6 +198,13 @@ class PlaybackDriver {
 
   Future<void> _tick() async {
     final p = _p;
+    if (c.outMs != _lastOut && !c.recordingVoice) {
+      final to = c.outMs;
+      _lastOut = to;
+      await _enter(p.segmentAtOut(to), to);
+      await onExtraPlay?.call(to);
+      return;
+    }
     if (_i >= p.segments.length) {
       await _finish();
       return;
@@ -214,6 +227,7 @@ class PlaybackDriver {
     } else {
       final pos = await player.positionMs();
       if (pos == null || !c.playing) return;
+      if (c.outMs != _lastOut && !c.recordingVoice) return;
       final offset = (pos - s.startMs).clamp(0, s.lengthMs);
       local = s.outAtPlay(offset.toDouble()).round();
       await _applyForward(s, offset, local);
@@ -223,14 +237,19 @@ class PlaybackDriver {
     if (local >= len - 15) {
       final next = _i + 1;
       if (next < p.segments.length) {
-        c.setOutFromPlayer(_segStartOut + len);
+        _moveTo(_segStartOut + len);
         await _enter(next, _segStartOut + len);
       } else {
         await _finish();
       }
       return;
     }
-    c.setOutFromPlayer(_segStartOut + local);
+    _moveTo(_segStartOut + local);
+  }
+
+  void _moveTo(int out) {
+    c.setOutFromPlayer(out);
+    _lastOut = c.outMs;
   }
 
   Future<void> _finish() async {

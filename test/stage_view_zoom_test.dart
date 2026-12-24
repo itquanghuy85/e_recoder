@@ -60,15 +60,14 @@ void main() {
       },
     );
 
-    test('at 1x the view does not zoom, but a drag still pans it', () {
+    test('at 1x the whole picture is in view: a drag does not push it out of its frame', () {
       final v = ViewZoom.pinch(
         q: const Offset(10, 10),
         focal: const Offset(200, 200),
         scale: 1,
         box: box,
       );
-      // The old behaviour snapped the offset to zero at 1x; the new clamp keeps the pan.
-      expect(v.offset, const Offset(190, 190));
+      expect(v.offset, Offset.zero);
       expect(v.isZoomed, isFalse);
     });
   });

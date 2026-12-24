@@ -258,8 +258,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _wasPlaying = c.playing;
     _voiceWasRecording = c.recordingVoice;
     // Scrubbing / edits while paused: keep the frame in step with the playhead.
-    if (!c.playing) _seekPlayerTo(c.sourceMs);
+    if (!c.playing) _seekPlayerTo(_shownSource(c));
   }
+
+  /// The frame the picture is on: the playhead's, or the edge being trimmed.
+  int _shownSource(EditorController c) => c.peekSourceMs ?? c.sourceMs;
 
   Future<void> _seekPlayerTo(int sourceMs) async {
     final v = _v;
@@ -274,8 +277,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       _seeking = false;
       // The playhead may have moved while we were seeking.
       final c = _c;
-      if (c != null && !c.playing && (c.sourceMs - sourceMs).abs() > 40) {
-        unawaited(_seekPlayerTo(c.sourceMs));
+      if (c != null && !c.playing && (_shownSource(c) - sourceMs).abs() > 40) {
+        unawaited(_seekPlayerTo(_shownSource(c)));
       }
     }
   }
@@ -640,8 +643,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
               final preview = SwipeZone(
                 onSwipe: _swipe,
                 enabled: _swipeOk,
+                // Clipped: a picture zoomed in stays inside the preview, off the buttons below it.
                 child: Container(
                   color: cs.surfaceContainerLowest,
+                  clipBehavior: Clip.hardEdge,
                   padding: const EdgeInsets.symmetric(vertical: Space.sm),
                   child: Stack(
                     children: [

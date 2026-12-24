@@ -62,6 +62,9 @@ class EditorTimelineState extends State<EditorTimeline> {
   EditorController get c => widget.controller;
 
   double pxPerMs = 0.08; // 80 px per second
+
+  /// Far enough out to see a two-hour video whole (0.003 stopped fitting at about a minute).
+  static const double _minPx = 0.00002;
   static const double rulerH = 22;
   static const double videoH = 50;
   static const double rowH = 26;
@@ -75,6 +78,26 @@ class EditorTimelineState extends State<EditorTimeline> {
   Object? _dOrig;
   double _accDx = 0;
   int? _snapOut;
+
+  /// Snap points of this drag, read once when it starts and WITHOUT the clip being dragged: read live they
+  /// held its own edges, so it stuck to itself and then jumped.
+  List<int> _dSnap = const [];
+
+  /// How far the last looked-up edge was pulled by a snap point (0 = it did not snap).
+  int _lastSnapBy = 0;
+
+  /// Source time under the playhead when a trim started, when it lies in the trimmed clip: the edge
+  /// clicks onto it ("cut exactly here").
+  int? _dHeadSrc;
+
+  /// Keeps the left edge of a clip under the finger while it is trimmed (the rest of the video closes the
+  /// gap from the left, so on screen the edge itself would not move).
+  double _trimShift = 0;
+
+  /// Where the finger LANDED. The gesture is only recognised after it has moved, by then it can be off a
+  /// narrow trim handle.
+  Offset? _downAt;
+  int _fingers = 0;
 
   // reorder state
   int? _reIdx;
@@ -93,14 +116,14 @@ class EditorTimelineState extends State<EditorTimeline> {
   }
 
   void zoomBy(double f) =>
-      setState(() => pxPerMs = (pxPerMs * f).clamp(0.003, 0.6));
+      setState(() => pxPerMs = (pxPerMs * f).clamp(_minPx, 0.6));
 
   /// Fits the whole edited video in the width (the "zoom to fit" button).
   /// [share] is how much of the width the whole video should fill. The playhead stays in the middle, so
   /// at the start only the right half shows the video: 0.46 puts all of it in view.
-  void zoomToFit(double width, {double share = 0.9}) {
+  void zoomToFit(double width, {double share = 0.46}) {
     final total = math.max(1, c.project.outDurationMs);
-    setState(() => pxPerMs = ((width * share) / total).clamp(0.003, 0.6));
+    setState(() => pxPerMs = ((width * share) / total).clamp(_minPx, 0.6));
   }
 
   List<int> _rows(EditProject p) => [
@@ -278,7 +301,8 @@ class EditorTimelineState extends State<EditorTimeline> {
       ? s.toInt().toString()
       : localDecimal(s.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), ''));
 
-  double _x(int outMs, double w) => w / 2 + (outMs - c.outMs) * pxPerMs;
+  double _x(int outMs, double w) =>
+      w / 2 + (outMs - c.outMs) * pxPerMs + _trimShift;
 
   Rect _chipRect(_Chip ch, double w) {
     final top = ch.row == 0 ? rulerH : _rowTop(ch.row);
@@ -300,24 +324,39 @@ class EditorTimelineState extends State<EditorTimeline> {
       : ch.id == c.selectedId ||
             (ch.kind == _Kind.marker && c.multiMarkerIds.contains(ch.id));
 
-  ({_Chip? chip, _Grab grab}) _hit(Offset pos, double w) {
+  /// How far outside a clip its trim handle still answers.
+  static const double _handleReach = 24;
+
+  /// What is under [pos]. [handles] off (a tap): only clip bodies, so a tap just past the edge of the
+  /// selected clip picks its neighbour.
+  ({_Chip? chip, _Grab grab}) _hit(Offset pos, double w, {bool handles = true}) {
     final p = c.project;
     final cs = Theme.of(context).colorScheme;
     final chips = _chips(p, cs);
-    // Prefer selected chip handles, then any chip body (overlays on top of the video row).
-    for (final ch in chips.reversed) {
+    // The handles of the selected clip first, then any clip body (overlays on top of the video row).
+    for (final ch in handles ? chips.reversed : const <_Chip>[]) {
+      if (!_isSelected(ch) || !_canTrim(ch)) continue;
       final r = _chipRect(ch, w);
-      if (!r.inflate(10).contains(pos)) continue;
-      if (_isSelected(ch)) {
-        // Easy-to-hit trim zones, but never more than 40 % of a short clip each.
-        final zone = math.min(24.0, r.width * 0.4);
-        if ((pos.dx - r.left).abs() < zone) return (chip: ch, grab: _Grab.start);
-        if ((pos.dx - r.right).abs() < zone) return (chip: ch, grab: _Grab.end);
-      }
-      if (r.contains(pos)) return (chip: ch, grab: _Grab.body);
+      if (pos.dy < r.top - 4 || pos.dy > r.bottom + 4) continue;
+      // Easy-to-hit trim zones, but inside a short clip never more than 40 % of it each.
+      final inside = math.min(_handleReach, r.width * 0.4);
+      final l = pos.dx - r.left;
+      final e = r.right - pos.dx;
+      if (l > -_handleReach && l < inside) return (chip: ch, grab: _Grab.start);
+      if (e > -_handleReach && e < inside) return (chip: ch, grab: _Grab.end);
+    }
+    for (final ch in chips.reversed) {
+      if (_chipRect(ch, w).contains(pos)) return (chip: ch, grab: _Grab.body);
     }
     return (chip: null, grab: _Grab.none);
   }
+
+  /// Stills and blanks have no source edges to trim; music and voice have no handles yet.
+  bool _canTrim(_Chip ch) => switch (ch.kind) {
+    _Kind.segment => !c.project.segments[ch.index].isStill,
+    _Kind.audio => false,
+    _ => true,
+  };
 
   /// True while a one-finger drag moves the playhead (not a clip, not a pinch).
   bool _scrubbing = false;
@@ -330,27 +369,26 @@ class EditorTimelineState extends State<EditorTimeline> {
       _dKind = null;
       return;
     }
-    final h = _hit(d.localFocalPoint, w);
+    final h = _hit(_downAt ?? d.localFocalPoint, w);
     final ch = h.chip;
-    if (ch == null || h.grab == _Grab.none) {
+    // Dragging the video strip moves through the video, like the ruler: only an edge of the selected clip
+    // trims it (holding a clip still carries it to another place). An overlay moves only once it is
+    // selected (tapped), so moving through the video never drags one along by accident.
+    if (ch == null ||
+        !_isSelected(ch) ||
+        (ch.kind == _Kind.segment && h.grab == _Grab.body)) {
       _dKind = null;
       _scrubbing = true;
       widget.onScrubStart?.call();
       return;
     }
-    // Only the selected clip can be moved/trimmed; first touch selects it.
-    if (!_isSelected(ch)) {
-      _select(ch);
-      _dKind = null;
-      return;
-    }
-    // Stills and blanks have no source edges to trim.
-    if (ch.kind == _Kind.segment && c.project.segments[ch.index].isStill) {
-      _dKind = null;
-      return;
-    }
+    _beginDrag(ch, h.grab);
+  }
+
+  void _beginDrag(_Chip ch, _Grab grab) {
+    _accDx = 0;
     _dKind = ch.kind;
-    _dGrab = h.grab;
+    _dGrab = grab;
     _dIndex = ch.index;
     final p = c.project;
     _dOrig = switch (ch.kind) {
@@ -364,6 +402,15 @@ class EditorTimelineState extends State<EditorTimeline> {
       _Kind.pip => p.pips.firstWhere((e) => e.id == ch.id),
       _Kind.audio => p.audioTracks.firstWhere((e) => e.id == ch.id),
     };
+    if (ch.kind == _Kind.segment) {
+      _dSnap = const [];
+      _dHeadSrc = p.segmentAtOut(c.outMs) == ch.index ? c.sourceMs : null;
+      // The picture shows the edge being cut, which a running video would fight.
+      widget.onScrubStart?.call();
+      _scrubbing = true;
+    } else {
+      _dSnap = [...p.removeOverlay(ch.id).snapPointsOut, c.outMs];
+    }
     c.beginGesture();
   }
 
@@ -380,37 +427,58 @@ class EditorTimelineState extends State<EditorTimeline> {
   void _onUpdate(ScaleUpdateDetails d, double w) {
     if (_reIdx != null) return;
     if (d.pointerCount >= 2) {
-      setState(() => pxPerMs = (_basePx * d.horizontalScale).clamp(0.003, 0.6));
+      setState(() => pxPerMs = (_basePx * d.horizontalScale).clamp(_minPx, 0.6));
       return;
     }
     final dx = d.focalPointDelta.dx;
-    _accDx += dx;
     if (_dKind == null) {
       c.seekOut((c.outMs - dx / pxPerMs).round());
       return;
     }
+    // Measured from where the finger landed, so the edge stays right under it.
+    _accDx = d.localFocalPoint.dx - (_downAt ?? d.localFocalPoint).dx;
+    _drag();
+  }
+
+  /// Applies the distance dragged so far ([_accDx]) to the clip as it was when the drag began.
+  void _drag() {
     final dOut = (_accDx / pxPerMs).round();
     final p = c.project;
-    final snap = [...p.snapPointsOut, c.outMs];
+    final snap = _dSnap;
     final reach = (10 / pxPerMs).round();
     int? snapped;
     int toSrc(int origSrc, int by) {
       final raw = p.sourceToOut(origSrc) + by;
       final target = EditProject.snapTo(raw, snap, reach);
       if (target != raw) snapped = target;
+      _lastSnapBy = (target - raw).abs();
       return p.outToSource(target).clamp(0, p.durationMs);
     }
 
     switch (_dKind!) {
       case _Kind.segment:
         final o = _dOrig! as Segment;
-        // Dragging an edge moves it along the PLAY direction's source axis.
-        final srcDelta = (dOut * o.meanSpeed).round();
-        if (_dGrab == _Grab.start) {
-          c.trimSegmentLive(_dIndex, startMs: o.startMs + srcDelta);
-        } else if (_dGrab == _Grab.end) {
-          c.trimSegmentLive(_dIndex, endMs: o.endMs + srcDelta);
+        // Dragging an edge moves it along the PLAY direction's source axis: a reversed clip begins with
+        // its last frame, so its left edge is the end of the source part.
+        final srcDelta = (dOut * o.meanSpeed).round() * (o.reverse ? -1 : 1);
+        final startSide = (_dGrab == _Grab.start) != o.reverse;
+        var t = (startSide ? o.startMs : o.endMs) + srcDelta;
+        final head = _dHeadSrc;
+        if (head != null && (t - head).abs() <= reach * o.meanSpeed) {
+          t = head;
+          snapped = c.outMs;
         }
+        if (startSide) {
+          c.trimSegmentLive(_dIndex, startMs: t);
+        } else {
+          c.trimSegmentLive(_dIndex, endMs: t);
+        }
+        final now = c.project.segments[_dIndex];
+        if (_dGrab == _Grab.start) {
+          _trimShift = (o.outLengthMs - now.outLengthMs) * pxPerMs;
+        }
+        // One ms inside: the end itself is already the next frame.
+        c.peek(startSide ? now.startMs : math.max(now.startMs, now.endMs - 34));
       case _Kind.marker:
         final o = _dOrig! as MarkerItem;
         if (_dGrab == _Grab.body) {
@@ -477,16 +545,21 @@ class EditorTimelineState extends State<EditorTimeline> {
           record: false,
         );
     }
-    if (snapped != _snapOut) setState(() => _snapOut = snapped);
+    if (snapped != _snapOut) {
+      if (snapped != null) HapticFeedback.selectionClick();
+      setState(() => _snapOut = snapped);
+    }
   }
 
   (int, int) _span(int s, int e, int dOut, int Function(int, int) toSrc) {
     switch (_dGrab) {
       case _Grab.body:
-        // Either edge may snap; take whichever moved the least.
+        // Either edge may snap: the one that did leads (the nearer one when both did).
         final ns = toSrc(s, dOut);
+        final startSnap = _lastSnapBy;
         final ne = toSrc(e, dOut);
-        if ((ns - s - dOut).abs() <= (ne - e - dOut).abs()) {
+        final endSnap = _lastSnapBy;
+        if (endSnap == 0 || (startSnap != 0 && startSnap <= endSnap)) {
           return (ns, ns + (e - s));
         }
         return (ne - (e - s), ne);
@@ -499,7 +572,20 @@ class EditorTimelineState extends State<EditorTimeline> {
     }
   }
 
-  void _onEnd(ScaleEndDetails d) {
+  void _onEnd(ScaleEndDetails d) => _endDrag();
+
+  void _endDrag() {
+    if (_dKind == _Kind.segment) {
+      // The start was cut with the playhead further on in this clip: it stays on the frame it was on
+      // (and nothing on screen jumps when the finger lifts).
+      final cut = (_trimShift / pxPerMs).round();
+      setState(() => _trimShift = 0);
+      if (cut != 0 && _dHeadSrc != null) {
+        final first = c.project.segmentOutStarts[_dIndex];
+        c.seekOut(math.max(first, c.outMs - cut));
+      }
+      c.peek(null);
+    }
     if (_scrubbing) {
       _scrubbing = false;
       widget.onScrubEnd?.call();
@@ -510,7 +596,7 @@ class EditorTimelineState extends State<EditorTimeline> {
   }
 
   void _onTap(TapUpDetails d, double w) {
-    final h = _hit(d.localPosition, w);
+    final h = _hit(d.localPosition, w, handles: false);
     final ch = h.chip;
     if (ch != null) {
       _select(ch);
@@ -529,8 +615,28 @@ class EditorTimelineState extends State<EditorTimeline> {
 
   // ---- drag to reorder -------------------------------------------------------------------------
 
+  /// A finger that rests on a trim handle before it moves is still a trim: the long press has taken the
+  /// gesture by then, so it does the trimming.
+  bool _holdTrim = false;
+  double _holdX = 0;
+
   void _reStart(LongPressStartDetails d, double w) {
-    final h = _hit(d.localPosition, w);
+    final edge = _hit(d.localPosition, w);
+    // On a short clip the handles cover nearly all of it: there a hold still carries the clip.
+    final wide =
+        edge.chip != null &&
+        (_chipRect(edge.chip!, w).width >= 96 ||
+            edge.chip!.kind != _Kind.segment ||
+            c.project.segments.length < 2);
+    if (wide &&
+        (edge.grab == _Grab.start || edge.grab == _Grab.end)) {
+      _holdTrim = true;
+      _holdX = d.localPosition.dx;
+      HapticFeedback.selectionClick();
+      _beginDrag(edge.chip!, edge.grab);
+      return;
+    }
+    final h = _hit(d.localPosition, w, handles: false);
     final ch = h.chip;
     if (ch == null ||
         ch.kind != _Kind.segment ||
@@ -566,6 +672,11 @@ class EditorTimelineState extends State<EditorTimeline> {
   }
 
   void _reMove(LongPressMoveUpdateDetails d, double w) {
+    if (_holdTrim) {
+      _accDx = d.localPosition.dx - _holdX;
+      _drag();
+      return;
+    }
     final idx = _reIdx;
     if (idx == null) return;
     _reFingerX = d.localPosition.dx;
@@ -605,6 +716,11 @@ class EditorTimelineState extends State<EditorTimeline> {
   }
 
   void _reEnd() {
+    if (_holdTrim) {
+      _holdTrim = false;
+      _endDrag();
+      return;
+    }
     _reTimer?.cancel();
     _reTimer = null;
     final idx = _reIdx;
@@ -637,7 +753,14 @@ class EditorTimelineState extends State<EditorTimeline> {
                 p.covers.length,
                 p.zooms.length,
               ),
-              child: GestureDetector(
+              child: Listener(
+                onPointerDown: (e) {
+                  if (_fingers == 0) _downAt = e.localPosition;
+                  _fingers++;
+                },
+                onPointerUp: (_) => _fingers = math.max(0, _fingers - 1),
+                onPointerCancel: (_) => _fingers = math.max(0, _fingers - 1),
+                child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onScaleStart: (d) => _onStart(d, w),
                 onScaleUpdate: (d) => _onUpdate(d, w),
@@ -682,6 +805,7 @@ class EditorTimelineState extends State<EditorTimeline> {
                     ),
                   ),
                 ),
+              ),
               ),
             );
           },
@@ -924,6 +1048,9 @@ class _TimelinePainter extends CustomPainter {
       30000,
       60000,
       300000,
+      600000,
+      1800000,
+      3600000,
     ];
     var step = steps.last;
     for (final s in steps) {
