@@ -343,10 +343,20 @@ class EditorTools extends StatelessWidget {
           child: Row(
             children: [
               if (!collapsed) ...[
-                mode(false),
-                const SizedBox(width: Space.xs),
-                mode(true),
-                const Spacer(),
+                // On a narrow screen the chips shrink a little rather than push the buttons out.
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        mode(false),
+                        const SizedBox(width: Space.xs),
+                        mode(true),
+                      ],
+                    ),
+                  ),
+                ),
                 ListenableBuilder(
                   listenable: controller,
                   builder: (context, _) => Semantics(

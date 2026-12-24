@@ -528,24 +528,28 @@ class MotionControls extends StatelessWidget {
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),
-            Semantics(
-              identifier: '${idPrefix}_set_end',
-              child: TextButton(
-                onPressed: () => onChanged(motion.copyWith(endX: x, endY: y)),
-                child: Text(t.motionSetEnd),
+            Flexible(
+              child: Semantics(
+                identifier: '${idPrefix}_set_end',
+                child: TextButton(
+                  onPressed: () => onChanged(motion.copyWith(endX: x, endY: y)),
+                  child: Text(t.motionSetEnd),
+                ),
               ),
             ),
             if (motion.hasKeyframe)
-              TextButton(
-                onPressed: () => onChanged(
-                  motion.copyWith(
-                    endX: null,
-                    endY: null,
-                    endScale: null,
-                    endOpacity: null,
+              Flexible(
+                child: TextButton(
+                  onPressed: () => onChanged(
+                    motion.copyWith(
+                      endX: null,
+                      endY: null,
+                      endScale: null,
+                      endOpacity: null,
+                    ),
                   ),
+                  child: Text(t.motionClear),
                 ),
-                child: Text(t.motionClear),
               ),
           ],
         ),

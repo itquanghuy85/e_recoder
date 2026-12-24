@@ -32,6 +32,7 @@ import 'editor_playback.dart';
 import 'editor_pro_tools.dart' show ensureMicrophone;
 import 'project_template.dart';
 import 'editor_stage.dart';
+import 'scrub_seeker.dart';
 import 'editor_timeline.dart';
 import 'editor_tools.dart';
 import 'export_sheet.dart';
@@ -62,8 +63,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   /// Advanced mode (all tools) or Basic (the everyday ones). Remembered between launches.
   bool _advanced = false;
-  bool _seeking = false;
-  int _lastSeekSource = -1;
+  late final _seeker = ScrubSeeker(
+    (ms) async => _v?.seekTo(Duration(milliseconds: ms)),
+  );
   final _timelineKey = GlobalKey<EditorTimelineState>();
 
   @override
@@ -200,6 +202,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   void dispose() {
+    _seeker.dispose();
     _driver?.dispose();
     _extras?.dispose();
     _c?.removeListener(_onController);
@@ -258,30 +261,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _wasPlaying = c.playing;
     _voiceWasRecording = c.recordingVoice;
     // Scrubbing / edits while paused: keep the frame in step with the playhead.
-    if (!c.playing) _seekPlayerTo(_shownSource(c));
+    if (c.playing) {
+      _seeker.reset();
+    } else {
+      _seeker.to(_shownSource(c));
+    }
   }
 
   /// The frame the picture is on: the playhead's, or the edge being trimmed.
   int _shownSource(EditorController c) => c.peekSourceMs ?? c.sourceMs;
-
-  Future<void> _seekPlayerTo(int sourceMs) async {
-    final v = _v;
-    if (v == null || _seeking || (sourceMs - _lastSeekSource).abs() < 25) {
-      return;
-    }
-    _seeking = true;
-    _lastSeekSource = sourceMs;
-    try {
-      await v.seekTo(Duration(milliseconds: sourceMs));
-    } finally {
-      _seeking = false;
-      // The playhead may have moved while we were seeking.
-      final c = _c;
-      if (c != null && !c.playing && (_shownSource(c) - sourceMs).abs() > 40) {
-        unawaited(_seekPlayerTo(_shownSource(c)));
-      }
-    }
-  }
 
   bool _voiceWasRecording = false;
   final _stageKey = GlobalKey();
@@ -669,53 +657,54 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 onSwipe: _swipe,
                 enabled: _swipeOk,
                 // Clipped: a picture zoomed in stays inside the preview, off the buttons below it.
-                child: Container(
-                  color: cs.surfaceContainerLowest,
-                  clipBehavior: Clip.hardEdge,
-                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        // A tap on the empty sides of the picture lets go of what is selected.
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => c.select(null),
-                          child: EditorStage(
-                            controller: c,
-                            video: v,
-                            pipVideos: _extras?.pips ?? const {},
-                            repaint: _extras,
-                            captureKey: _stageKey,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        right: Space.sm,
-                        child: Semantics(
-                          identifier: 'editor_fullscreen',
-                          // Neutral: the tonal colour made it the loudest thing on the screen.
-                          child: IconButton(
-                            style: IconButton.styleFrom(
-                              backgroundColor: cs.surfaceContainerHighest
-                                  .withValues(alpha: 0.7),
-                              foregroundColor: cs.onSurface,
-                            ),
-                            tooltip: t.enterFullscreen,
-                            onPressed: () => showEditorFullscreen(
-                              context,
+                child: ClipRect(
+                  child: Container(
+                    color: cs.surfaceContainerLowest,
+                    padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          // A tap on the empty sides of the picture lets go of what is selected.
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => c.select(null),
+                            child: EditorStage(
                               controller: c,
                               video: v,
                               pipVideos: _extras?.pips ?? const {},
                               repaint: _extras,
-                              onToggle: _togglePlay,
+                              captureKey: _stageKey,
                             ),
-                            icon: const Icon(Icons.fullscreen),
                           ),
                         ),
-                      ),
-                      const SwipeHint(),
-                    ],
+                        Positioned(
+                          top: 0,
+                          right: Space.sm,
+                          child: Semantics(
+                            identifier: 'editor_fullscreen',
+                            // Neutral: the tonal colour made it the loudest thing on the screen.
+                            child: IconButton(
+                              style: IconButton.styleFrom(
+                                backgroundColor: cs.surfaceContainerHighest
+                                    .withValues(alpha: 0.7),
+                                foregroundColor: cs.onSurface,
+                              ),
+                              tooltip: t.enterFullscreen,
+                              onPressed: () => showEditorFullscreen(
+                                context,
+                                controller: c,
+                                video: v,
+                                pipVideos: _extras?.pips ?? const {},
+                                repaint: _extras,
+                                onToggle: _togglePlay,
+                              ),
+                              icon: const Icon(Icons.fullscreen),
+                            ),
+                          ),
+                        ),
+                        const SwipeHint(),
+                      ],
+                    ),
                   ),
                 ),
               );

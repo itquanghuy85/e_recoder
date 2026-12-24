@@ -8,6 +8,13 @@ tags:
 # Needs a raw recording with an automatic edit (run ux_real.ps1 first). scripts/qa/ux_modes.ps1 clears the
 # saved mode first, so the first look is the default. Videos are kept.
 - runFlow: helpers/open_latest_recording.yaml
+- runFlow: helpers/ensure_tools_open.yaml
+# The mode is remembered from the last visit: start from Basic. What it means shows for 3 s.
+- tapOn:
+    id: "editor_mode_advanced"
+- tapOn:
+    id: "editor_mode_basic"
+- assertVisible: "Đủ để cắt, thêm dấu và chữ.*"
 # 1. Basic is the default: five tools and Export, nothing advanced, and the line that explains it.
 - assertVisible:
     id: "tool_cut"
@@ -27,7 +34,6 @@ tags:
     id: "tool_zoom"
 - assertNotVisible:
     id: "tool_transition"
-- assertVisible: "Đủ để cắt, thêm dấu và chữ.*"
 - takeScreenshot: modes_1_basic
 # 2. Make something in Basic: a caption text.
 - tapOn:
@@ -38,6 +44,8 @@ tags:
 # 3. Basic -> Advanced: all twelve are there.
 - tapOn:
     id: "editor_mode_advanced"
+# What the mode means shows for 3 s when it is switched.
+- assertVisible: "Hiện đủ công cụ.*"
 - assertVisible:
     id: "tool_cover"
 - assertVisible:
@@ -50,7 +58,6 @@ tags:
     id: "tool_overlay"
 - assertVisible:
     id: "tool_auto"
-- assertVisible: "Hiện đủ công cụ.*"
 - tapOn:
     id: "tool_zoom"
 - takeScreenshot: modes_3_advanced_zoom
@@ -81,12 +88,14 @@ tags:
 - tapOn:
     id: "editor_mode_advanced"
 - runFlow: helpers/open_latest_recording.yaml
+- runFlow: helpers/ensure_tools_open.yaml
 - assertVisible:
     id: "tool_cover"
 - takeScreenshot: modes_6_advanced_remembered
 - tapOn:
     id: "editor_mode_basic"
 - runFlow: helpers/open_latest_recording.yaml
+- runFlow: helpers/ensure_tools_open.yaml
 - assertNotVisible:
     id: "tool_cover"
 - assertVisible:

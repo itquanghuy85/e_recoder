@@ -13,6 +13,7 @@ import '../editor/editor_extra_players.dart';
 import '../editor/editor_playback.dart';
 import '../editor/editor_screen.dart';
 import '../editor/editor_stage.dart';
+import '../editor/scrub_seeker.dart';
 import '../editor/project_store.dart';
 import '../library/media_repository.dart';
 import '../library/player_screen.dart';
@@ -39,8 +40,9 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   PlaybackDriver? _driver;
   ExtraPlayers? _extras;
   bool _playerFailed = false;
-  bool _seeking = false;
-  int _lastSeek = -1;
+  late final _seeker = ScrubSeeker(
+    (ms) async => _v?.seekTo(Duration(milliseconds: ms)),
+  );
   _Phase _phase = _Phase.building;
   double _progress = 0;
   String? _exportedName;
@@ -111,6 +113,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
   @override
   void dispose() {
+    _seeker.dispose();
     _disposePreview();
     super.dispose();
   }
@@ -120,20 +123,12 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     if (c == null || !mounted) return;
     if (_phase == _Phase.exporting) _onExport();
     // Scrubbing while paused: keep the frame in step with the playhead.
-    if (!c.playing) _seekPlayerTo(c.sourceMs);
-    setState(() {});
-  }
-
-  Future<void> _seekPlayerTo(int sourceMs) async {
-    final v = _v;
-    if (v == null || _seeking || (sourceMs - _lastSeek).abs() < 25) return;
-    _seeking = true;
-    _lastSeek = sourceMs;
-    try {
-      await v.seekTo(Duration(milliseconds: sourceMs));
-    } finally {
-      _seeking = false;
+    if (c.playing) {
+      _seeker.reset();
+    } else {
+      _seeker.to(c.sourceMs);
     }
+    setState(() {});
   }
 
   Future<void> _exportNow() async {
@@ -228,7 +223,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     // Closing a controller saves its edit. This one has not changed anything, so closing it now is
     // harmless; closing it after the editor, it would save the old edit over the person's changes.
     _disposePreview();
-    setState(() => _lastSeek = -1);
+    _seeker.reset();
+    setState(() {});
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => EditorScreen(entry: widget.entry),
