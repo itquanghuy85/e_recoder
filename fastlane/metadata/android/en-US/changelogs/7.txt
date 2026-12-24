@@ -1,0 +1,1 @@
+Easier video editing: remove everything before or after the playhead in one tap, cover an area to the end of the video, duplicate items, change one mark, renumber steps, one look for every text. Fixed: videos with many marks or texts could not be exported. Clean recording: swipes are less often taken for taps.

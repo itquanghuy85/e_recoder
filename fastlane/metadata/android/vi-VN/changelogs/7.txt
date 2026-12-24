@@ -1,0 +1,1 @@
+Màn sửa video dễ dùng hơn: bỏ phần trước/sau vạch bằng một chạm, che vùng đến hết video, nhân đôi khối, đổi loại từng dấu, đánh số lại các bước, một kiểu cho mọi chữ. Sửa lỗi không xuất được video có nhiều dấu hoặc chữ. Quay sạch: vuốt ít bị nhầm thành chạm.
