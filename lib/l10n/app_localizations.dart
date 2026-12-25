@@ -4920,6 +4920,102 @@ abstract class AppL10n {
   /// In vi, this message translates to:
   /// **'Lúc {at}'**
   String markerAt(String at);
+
+  /// No description provided for @markerZoom.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phóng to vào dấu này'**
+  String get markerZoom;
+
+  /// No description provided for @markerZoomDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã thêm phóng to vào dấu'**
+  String get markerZoomDone;
+
+  /// No description provided for @markerZoomThere.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỗ này đã có phóng to'**
+  String get markerZoomThere;
+
+  /// No description provided for @edgeStart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt đầu tại vạch'**
+  String get edgeStart;
+
+  /// No description provided for @edgeEnd.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết thúc tại vạch'**
+  String get edgeEnd;
+
+  /// No description provided for @edgeStartLate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vạch phải đứng trước chỗ kết thúc.'**
+  String get edgeStartLate;
+
+  /// No description provided for @edgeEndEarly.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vạch phải đứng sau chỗ bắt đầu.'**
+  String get edgeEndEarly;
+
+  /// No description provided for @rangeStart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn một khoảng, từ đây…'**
+  String get rangeStart;
+
+  /// No description provided for @rangeDelete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá khoảng này'**
+  String get rangeDelete;
+
+  /// No description provided for @rangeSpeed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tua nhanh 4×'**
+  String get rangeSpeed;
+
+  /// No description provided for @rangeMute.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tắt tiếng'**
+  String get rangeMute;
+
+  /// No description provided for @rangeCancel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ chọn'**
+  String get rangeCancel;
+
+  /// No description provided for @rangeNothing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khoảng này không làm được. Hãy chọn khoảng khác.'**
+  String get rangeNothing;
+
+  /// No description provided for @audioSkip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ đoạn đầu bài'**
+  String get audioSkip;
+
+  /// No description provided for @rangeMove.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ {from}. Giờ hãy tua tới chỗ kết thúc.'**
+  String rangeMove(String from);
+
+  /// No description provided for @rangeShown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ {from} đến {to}'**
+  String rangeShown(String from, String to);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

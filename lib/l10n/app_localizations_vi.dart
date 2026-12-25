@@ -2642,4 +2642,56 @@ class AppL10nVi extends AppL10n {
   String markerAt(String at) {
     return 'Lúc $at';
   }
+
+  @override
+  String get markerZoom => 'Phóng to vào dấu này';
+
+  @override
+  String get markerZoomDone => 'Đã thêm phóng to vào dấu';
+
+  @override
+  String get markerZoomThere => 'Chỗ này đã có phóng to';
+
+  @override
+  String get edgeStart => 'Bắt đầu tại vạch';
+
+  @override
+  String get edgeEnd => 'Kết thúc tại vạch';
+
+  @override
+  String get edgeStartLate => 'Vạch phải đứng trước chỗ kết thúc.';
+
+  @override
+  String get edgeEndEarly => 'Vạch phải đứng sau chỗ bắt đầu.';
+
+  @override
+  String get rangeStart => 'Chọn một khoảng, từ đây…';
+
+  @override
+  String get rangeDelete => 'Xoá khoảng này';
+
+  @override
+  String get rangeSpeed => 'Tua nhanh 4×';
+
+  @override
+  String get rangeMute => 'Tắt tiếng';
+
+  @override
+  String get rangeCancel => 'Bỏ chọn';
+
+  @override
+  String get rangeNothing => 'Khoảng này không làm được. Hãy chọn khoảng khác.';
+
+  @override
+  String get audioSkip => 'Bỏ đoạn đầu bài';
+
+  @override
+  String rangeMove(String from) {
+    return 'Từ $from. Giờ hãy tua tới chỗ kết thúc.';
+  }
+
+  @override
+  String rangeShown(String from, String to) {
+    return 'Từ $from đến $to';
+  }
 }

@@ -26,13 +26,15 @@ class ItemClock(
     private val direction: Int = 1,
     /** A still: every frame shows the same source time. */
     private val fixed: Boolean = false,
+    /** How long after the start of the clip its first picture is (see [FrameTimes]). */
+    private val leadMs: Long = 0,
 ) {
     private var firstUs = Long.MIN_VALUE
 
-    /** Milliseconds since this clip's first frame (as seen by the effect). */
+    /** Milliseconds since the start of this clip (as seen by the effect). */
     fun elapsedMs(presentationTimeUs: Long): Long {
         if (firstUs == Long.MIN_VALUE) firstUs = presentationTimeUs
-        return (presentationTimeUs - firstUs) / 1000
+        return leadMs + (presentationTimeUs - firstUs) / 1000
     }
 
     fun sourceMs(presentationTimeUs: Long): Long {

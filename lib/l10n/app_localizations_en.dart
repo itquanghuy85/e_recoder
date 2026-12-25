@@ -2647,4 +2647,57 @@ class AppL10nEn extends AppL10n {
   String markerAt(String at) {
     return 'At $at';
   }
+
+  @override
+  String get markerZoom => 'Zoom in on this mark';
+
+  @override
+  String get markerZoomDone => 'Zoom added on the mark';
+
+  @override
+  String get markerZoomThere => 'There is already a zoom here';
+
+  @override
+  String get edgeStart => 'Start at the playhead';
+
+  @override
+  String get edgeEnd => 'End at the playhead';
+
+  @override
+  String get edgeStartLate => 'The playhead must be before the end.';
+
+  @override
+  String get edgeEndEarly => 'The playhead must be after the start.';
+
+  @override
+  String get rangeStart => 'Pick a part, from here…';
+
+  @override
+  String get rangeDelete => 'Delete this part';
+
+  @override
+  String get rangeSpeed => 'Speed up 4×';
+
+  @override
+  String get rangeMute => 'Mute';
+
+  @override
+  String get rangeCancel => 'Clear';
+
+  @override
+  String get rangeNothing =>
+      'That cannot be done with this part. Pick another one.';
+
+  @override
+  String get audioSkip => 'Skip the opening';
+
+  @override
+  String rangeMove(String from) {
+    return 'From $from. Now move to where it ends.';
+  }
+
+  @override
+  String rangeShown(String from, String to) {
+    return 'From $from to $to';
+  }
 }

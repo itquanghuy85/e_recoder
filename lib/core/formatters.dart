@@ -8,6 +8,10 @@ String formatClock(int ms) {
   return h > 0 ? '$h:${two(m)}:${two(sec)}' : '${two(m)}:${two(sec)}';
 }
 
+/// 61_300 -> "01:01,3": the time of a mark and of the playhead, so that the two can be compared.
+String formatClockTenths(int ms) =>
+    '${formatClock(ms)}$decimalMark${ms % 1000 ~/ 100}';
+
 /// The decimal mark of the app language: ',' in Vietnamese (the default), '.' in English. The app sets
 /// it from the language in use (main.dart), so every number shown with a fraction follows the language
 /// (audit 22/12 UI #16: it was always a comma).

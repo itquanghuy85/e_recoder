@@ -127,6 +127,14 @@ class DirectorOptions {
 
 typedef TimeRange = ({int startMs, int endMs});
 
+/// What goes away with an automatic mark, to be put back with it (see [AutoDirector.withoutMark]).
+typedef MarkExtras = ({
+  MarkerItem mark,
+  int pauseMs,
+  List<ZoomItem> zooms,
+  List<TextItem> texts,
+});
+
 /// Pure functions that turn what was recorded (markers placed in clean mode, a list of idle
 /// stretches) into edits. No platform calls: everything here is unit tested.
 abstract final class AutoDirector {
@@ -197,9 +205,17 @@ abstract final class AutoDirector {
 
   /// A still of source time [t] lasting [ms], put at the cut. A cut too close to a segment's edge uses
   /// that edge. Overlays that span [t] stretch over the still, since they follow source time.
-  static EditProject freezeAt(EditProject p, int t, int ms) {
-    final len = ms.clamp(0, 1500);
+  static EditProject freezeAt(
+    EditProject p,
+    int t,
+    int ms, {
+    int maxMs = 1500,
+  }) {
+    final len = ms.clamp(0, maxMs);
     if (len < EditProject.minSegmentMs) return p;
+    // Built before: the still there gets this length. Another one beside it made the video longer each time.
+    final had = _stillAt(p, t);
+    if (had >= 0) return p.setFreezeMs(had, len);
     final q = p.splitAt(t);
     for (var i = 0; i < q.segments.length; i++) {
       final s = q.segments[i];
@@ -216,27 +232,138 @@ abstract final class AutoDirector {
         : q.insertFreezeAt(i + 1, t, ms: len);
   }
 
+  static int _stillAt(EditProject p, int t) =>
+      p.segments.indexWhere((s) => s.isStill && !s.blank && s.startMs == t);
+
+  /// Whether the still at source time [t] serves mark [id] alone. A still is made at the first mark of a
+  /// group: a later one close by without its own shares it.
+  static bool _ownsStill(EditProject p, String id, int t) {
+    final own = {
+      for (final s in p.segments)
+        if (s.isStill && !s.blank && s.startMs != t) s.startMs,
+    };
+    return !p.markers.any(
+      (m) =>
+          m.id != id &&
+          m.takeMs >= t &&
+          m.takeMs - t < 1500 &&
+          !own.contains(m.takeMs),
+    );
+  }
+
+  /// The automatic zooms that show the press at [t] of mark [id] and no other mark's.
+  static List<ZoomItem> _ownZooms(EditProject p, String id, int t) => [
+    for (final z in p.zooms)
+      if ((z.id.startsWith('zm_') || z.id.startsWith('zt_')) &&
+          z.startMs <= t &&
+          z.endMs >= t &&
+          !p.markers.any(
+            (m) => m.id != id && m.takeMs >= z.startMs && m.takeMs <= z.endMs,
+          ))
+        z,
+  ];
+
+  /// Takes an automatic mark out together with what was made for it alone: the pause, the zoom and the step
+  /// caption. They stayed, and the video stopped and zoomed at nothing. [extras] puts them back.
+  static (EditProject, MarkExtras) withoutMark(EditProject p, MarkerItem m) {
+    final still = _stillAt(p, m.takeMs);
+    final pause = m.isAuto && still >= 0 && _ownsStill(p, m.id, m.takeMs)
+        ? p.segments[still].freezeMs
+        : 0;
+    final zooms = m.isAuto ? _ownZooms(p, m.id, m.takeMs) : <ZoomItem>[];
+    final texts = [
+      for (final t in p.texts)
+        if (t.id == 'step_${m.id}') t,
+    ];
+    var out = p.removeOverlay(m.id);
+    if (pause > 0) {
+      out = out.copyWith(segments: [...out.segments]..removeAt(still));
+    }
+    for (final id in [...zooms.map((z) => z.id), ...texts.map((t) => t.id)]) {
+      out = out.removeOverlay(id);
+    }
+    return (out, (mark: m, pauseMs: pause, zooms: zooms, texts: texts));
+  }
+
+  /// Undoes [withoutMark], as far as nothing new took the place.
+  static EditProject withMark(EditProject p, MarkExtras e) {
+    var out = p.upsertMarker(e.mark);
+    if (e.pauseMs > 0 && _stillAt(out, e.mark.takeMs) < 0) {
+      out = freezeAt(out, e.mark.takeMs, e.pauseMs, maxMs: 30000);
+    }
+    for (final z in e.zooms) {
+      if (_zoomFits(out, z)) out = out.upsertZoom(z);
+    }
+    for (final t in e.texts) {
+      out = out.upsertText(t);
+    }
+    return out;
+  }
+
+  static bool _zoomFits(EditProject p, ZoomItem z) =>
+      z.startMs >= 0 &&
+      z.endMs <= p.durationMs &&
+      !p.zooms.any(
+        (o) =>
+            o.id != z.id &&
+            z.startMs < o.endMs + 100 &&
+            z.endMs > o.startMs - 100,
+      );
+
+  /// What was made for mark [id] alone goes with it from [from] to [to]: pause, zoom, step caption.
+  static EditProject moveMarkParts(EditProject p, String id, int from, int to) {
+    if (from == to) return p;
+    var out = moveFreeze(p, id, from, to);
+    final by = to - from;
+    if (p.markers.any((m) => m.id == id && m.isAuto)) {
+      for (final z in _ownZooms(p, id, from)) {
+        final moved = z.copyWith(startMs: z.startMs + by, endMs: z.endMs + by);
+        if (_zoomFits(out, moved)) out = out.upsertZoom(moved);
+      }
+    }
+    for (final t in p.texts) {
+      if (t.id != 'step_$id') continue;
+      final start = t.startMs + by;
+      final end = t.endMs + by;
+      if (start >= 0 && end <= p.durationMs) {
+        out = out.upsertText(t.copyWith(startMs: start, endMs: end));
+      }
+    }
+    return out;
+  }
+
+  /// A zoom on what mark [m] points at, for as long as it shows. Null when a zoom is there already.
+  static ZoomItem? zoomOnMark(EditProject p, MarkerItem m, DirectorOptions o) {
+    final at = anchorOf(m.spec);
+    final z = ZoomItem(
+      id: 'zm_u_${m.id}_${m.takeMs}',
+      fx: at.dx,
+      fy: at.dy,
+      scale: o.zoomScale,
+      startMs: math.max(0, m.cueStartMs - zoomLeadMs),
+      endMs: math.min(p.durationMs, m.endMs + o.zoomHoldMs),
+      inMs: o.zoomRampMs,
+      outMs: o.zoomRampMs,
+    );
+    if (z.endMs - z.startMs < zoomMinMs || p.zooms.any((o) => o.id == z.id)) {
+      return null;
+    }
+    if (_zoomFits(p, z)) return z;
+    // A neighbour is close: only while the mark itself shows.
+    final tight = z.copyWith(
+      startMs: m.cueStartMs,
+      endMs: math.min(p.durationMs, m.endMs),
+    );
+    return tight.endMs - tight.startMs >= zoomMinMs && _zoomFits(p, tight)
+        ? tight
+        : null;
+  }
+
   /// The still made for mark [id], pressed at [from], goes with it to [to]; without it the picture would stop
   /// at one moment and the mark show at another. A still shared with another mark stays where it is.
   static EditProject moveFreeze(EditProject p, String id, int from, int to) {
-    final i = p.segments.indexWhere(
-      (s) => s.isStill && !s.blank && s.startMs == from,
-    );
-    if (i < 0 || from == to) return p;
-    // A still is made at the first mark of a group: a later one close by without its own shares it.
-    final own = {
-      for (final s in p.segments)
-        if (s.isStill && !s.blank && s.startMs != from) s.startMs,
-    };
-    if (p.markers.any(
-      (m) =>
-          m.id != id &&
-          m.takeMs >= from &&
-          m.takeMs - from < 1500 &&
-          !own.contains(m.takeMs),
-    )) {
-      return p;
-    }
+    final i = _stillAt(p, from);
+    if (i < 0 || from == to || !_ownsStill(p, id, from)) return p;
     final still = p.segments[i];
     final before = i > 0 ? p.segments[i - 1] : null;
     final after = i + 1 < p.segments.length ? p.segments[i + 1] : null;
@@ -258,11 +385,14 @@ abstract final class AutoDirector {
     }
     // Further than the cuts beside it: taken out and put in again at the new place.
     if (still.transition != null || after?.transition != null) return p;
-    return freezeAt(
+    final out = freezeAt(
       p.copyWith(segments: [...p.segments]..removeAt(i)),
       to,
       still.freezeMs,
+      maxMs: 30000,
     );
+    // Nothing to stop at there (cut out, or played backwards): better the old pause than none.
+    return _stillAt(out, to) < 0 ? p : out;
   }
 
   /// A mark of [type] for a tap at (x, y). Shapes that need a size (circle, box) get one around the
@@ -657,7 +787,7 @@ abstract final class AutoDirector {
           frameH: p.frameH,
           color: color ?? s.color,
           thickness: thickness ?? s.thickness,
-        ).copyWith(opacity: s.opacity);
+        ).copyWith(opacity: s.opacity, scale: s.scale);
       }
       return s.copyWith(color: color, thickness: thickness);
     }

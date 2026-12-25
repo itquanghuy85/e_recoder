@@ -298,13 +298,33 @@ class Exporter(private val ctx: Context) {
 
     private fun buildComposition(job: ExportJob, hasAudio: Boolean, onStill: (Int) -> Unit): Composition {
         require(job.segments.isNotEmpty()) { "no segments" }
+        val times = HashMap<String, FrameTimes>()
+        try {
+            return buildFrom(job.copy(covers = job.covers.map { widen(job, it, times) }), hasAudio, times, onStill)
+        } finally {
+            times.values.forEach { it.release() }
+        }
+    }
+
+    private fun HashMap<String, FrameTimes>.of(uri: String) = getOrPut(uri) { FrameTimes(ctx, uri) }
+
+    /** See [CoverClip.showFromMs]. */
+    private fun widen(job: ExportJob, c: CoverClip, times: HashMap<String, FrameTimes>): CoverClip {
+        val from = times.of(job.sourceUri).around(c.startMs).beforeMs ?: c.startMs
+        // Played backwards it is the picture after the end that stays on screen.
+        val to = if (job.segments.any { it.reverse }) times.of(job.sourceUri).around(c.endMs).afterMs ?: c.endMs else c.endMs
+        // One ms for rounding.
+        return c.copy(showFromMs = minOf(c.startMs, from - 1), showToMs = maxOf(c.endMs, to) + 1)
+    }
+
+    private fun buildFrom(job: ExportJob, hasAudio: Boolean, times: HashMap<String, FrameTimes>, onStill: (Int) -> Unit): Composition {
         val items = ArrayList<EditedMediaItem>()
         var outCursor = 0L
         var stills = 0
         for (seg in job.segments) {
             // Each freeze frame decodes a full-size picture: Cancel must not wait for all of them.
             if (cancelled) throw Cancelled()
-            items.addAll(itemsFor(job, seg, outCursor))
+            items.addAll(itemsFor(job, seg, outCursor, times))
             if (seg.isStill && !seg.blank) onStill(++stills)
             outCursor += seg.outLenMs
         }
@@ -323,7 +343,7 @@ class Exporter(private val ctx: Context) {
     }
 
     /** The clips one segment turns into: one piece (or one per ramp step), or a single still image. */
-    private fun itemsFor(job: ExportJob, seg: SegmentSpec, segOutStart: Long): List<EditedMediaItem> {
+    private fun itemsFor(job: ExportJob, seg: SegmentSpec, segOutStart: Long, times: HashMap<String, FrameTimes>): List<EditedMediaItem> {
         val outLen = seg.outLenMs
         if (seg.isStill) {
             val png = if (seg.blank) StillFrames.black(job.picture.srcW, job.picture.srcH, stillDir())
@@ -355,7 +375,12 @@ class Exporter(private val ctx: Context) {
             // Source window of this piece (for the overlays) and the direction time runs through it.
             val winStart = if (seg.reverse) seg.endMs - part.playEndMs else seg.startMs + part.playStartMs
             val winEnd = if (seg.reverse) seg.endMs - part.playStartMs else seg.startMs + part.playEndMs
-            val clock = if (seg.reverse) ItemClock(seg.endMs - part.playStartMs, -1) else ItemClock(seg.startMs + part.playStartMs, 1)
+            // The first picture of the piece can come a while after its start.
+            val lead = (times.of(uri.toString()).around(clipStart).afterMs?.minus(clipStart) ?: 0L)
+                .let { if (it in 0 until (clipEnd - clipStart)) it else 0L }
+            val clock = if (seg.reverse) ItemClock(seg.endMs - part.playStartMs, -1, leadMs = lead)
+            else ItemClock(seg.startMs + part.playStartMs, 1, leadMs = lead)
+            val outLead = (lead / part.speed).toLong()
 
             // Order matters: covers and markers belong to the picture, so they are composed first
             // and zoom WITH it (a marker stays on the button it points at); captions come after
@@ -363,8 +388,8 @@ class Exporter(private val ctx: Context) {
             // see output time.
             val video = pictureEffects(job, winStart, winEnd, clock)
             if (part.speed != 1f) video.add(SpeedChangeEffect(part.speed))
-            video.addAll(pipEffects(job, segOutStart + part.outOffsetMs, segOutStart + part.outOffsetMs + part.outLenMs))
-            video.addAll(transitionEffects(job, seg, part.outOffsetMs, outLen))
+            video.addAll(pipEffects(job, segOutStart + part.outOffsetMs, segOutStart + part.outOffsetMs + part.outLenMs, outLead))
+            video.addAll(transitionEffects(job, seg, part.outOffsetMs, outLen, outLead))
 
             val audio = ArrayList<AudioProcessor>()
             if (part.speed != 1f) audio.add(SonicAudioProcessor().apply { setSpeed(part.speed) })
@@ -408,7 +433,7 @@ class Exporter(private val ctx: Context) {
         }
         // Blocks, blur, mosaic and spotlight act on the video itself, so they go under every overlay.
         for (c in job.covers) {
-            if (c.endMs > winStart && c.startMs < winEnd) video.add(RegionEffect(c, clock))
+            if (RegionMath.inWindow(c, winStart, winEnd)) video.add(RegionEffect(c, clock))
         }
         val picture = pictureOverlays(job, winStart, winEnd, clock)
         for (g in overlayGroups(picture)) video.add(OverlayEffect(ImmutableList.copyOf(g)))
@@ -431,19 +456,25 @@ class Exporter(private val ctx: Context) {
     }
 
     /** Colour look of the whole picture and the transitions around the cuts. */
-    private fun transitionEffects(job: ExportJob, seg: SegmentSpec, offsetMs: Long, outLen: Long): List<Effect> {
+    private fun transitionEffects(job: ExportJob, seg: SegmentSpec, offsetMs: Long, outLen: Long, leadMs: Long = 0): List<Effect> {
         val tr = seg.transitions
         val has = (tr.inKind != null && tr.inHalfMs > 0) || (tr.outKind != null && tr.outHalfMs > 0)
         val list = ArrayList<Effect>()
         val base = job.picture.color
         if (has || base != null) {
-            list.add(LookColor(if (has) tr else SegmentTransitions.NONE, ItemClock(0), outLen, offsetMs, base))
+            list.add(LookColor(if (has) tr else SegmentTransitions.NONE, ItemClock(0, leadMs = leadMs), outLen, offsetMs, base))
         }
-        if (has) list.add(TransitionShift(tr, ItemClock(0), outLen, offsetMs))
+        if (has) list.add(TransitionShift(tr, ItemClock(0, leadMs = leadMs), outLen, offsetMs))
         return list
     }
 
     private val imageCache = HashMap<String, OverlayRenderers.Rendered>()
+
+    /**
+     * One picture per shape and text, however many clips it runs through: a frame around the whole video was
+     * drawn again (10 MB) for each of hundreds of clips.
+     */
+    private val drawn = java.util.IdentityHashMap<Any, OverlayRenderers.Rendered>()
 
     /** Images, shapes and text, all positioned in the OUTPUT frame (after crop and aspect). */
     private fun captionOverlays(job: ExportJob, winStart: Long, winEnd: Long, clock: ItemClock): List<TextureOverlay> {
@@ -458,7 +489,7 @@ class Exporter(private val ctx: Context) {
         }
         for (sh in job.shapes) {
             if (sh.endMs <= winStart || sh.startMs >= winEnd) continue
-            val r = OverlayRenderers.renderShape(sh, fw, fh)
+            val r = drawn.getOrPut(sh) { OverlayRenderers.renderShape(sh, fw, fh) }
             list.add(MotionBitmapOverlay(r.bitmap, sh.x, sh.y, 1f, sh.opacity, sh.rotation, sh.startMs, sh.endMs, sh.motion, clock))
         }
         for (t in job.texts) {
@@ -469,7 +500,7 @@ class Exporter(private val ctx: Context) {
                 if (CueFrames.anyIn(cues, winStart, winEnd)) list.add(CueOverlay(t, fw, clock))
                 continue
             }
-            val r = OverlayRenderers.renderText(t, fw)
+            val r = drawn.getOrPut(t) { OverlayRenderers.renderText(t, fw) }
             list.add(MotionBitmapOverlay(r.bitmap, t.x, t.y, 1f, t.opacity, t.rotation, t.startMs, t.endMs, t.motion, clock))
         }
         return list
@@ -490,7 +521,7 @@ class Exporter(private val ctx: Context) {
     }
 
     /** Picture-in-picture overlays that are on screen during the output window [winStartOut, winEndOut]. */
-    private fun pipEffects(job: ExportJob, winStartOut: Long, winEndOut: Long): List<Effect> {
+    private fun pipEffects(job: ExportJob, winStartOut: Long, winEndOut: Long, leadMs: Long = 0): List<Effect> {
         if (job.pips.isEmpty()) return emptyList()
         val fw = job.outW
         val list = ArrayList<TextureOverlay>()
@@ -504,14 +535,15 @@ class Exporter(private val ctx: Context) {
                 list.add(
                     PipOverlay(
                         { cache.get(it) }, res.frames, PipFrames.FPS, pip.x, pip.y, pip.opacity,
-                        pip.startOutMs, end, winStartOut, ItemClock(0),
+                        pip.startOutMs, end, winStartOut, ItemClock(0, leadMs = leadMs),
                     ),
                 )
             } else {
                 val r = imageCache.getOrPut(pip.path + "|" + widthPx) { OverlayRenderers.loadImage(pip.path, widthPx) }
                 list.add(
                     PipOverlay(
-                        { r.bitmap }, 1, 1, pip.x, pip.y, pip.opacity, pip.startOutMs, end, winStartOut, ItemClock(0),
+                        { r.bitmap }, 1, 1, pip.x, pip.y, pip.opacity, pip.startOutMs, end, winStartOut,
+                        ItemClock(0, leadMs = leadMs),
                     ),
                 )
             }

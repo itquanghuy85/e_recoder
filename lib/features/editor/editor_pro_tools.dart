@@ -775,6 +775,9 @@ class _OverlayPanelState extends State<OverlayPanel> {
   final _bubbleCtl = TextEditingController();
   String? _bound;
 
+  /// The words typed in one go are one undo step of their own.
+  bool _typing = false;
+
   @override
   void dispose() {
     _bubbleCtl.dispose();
@@ -911,8 +914,9 @@ class _OverlayPanelState extends State<OverlayPanel> {
     final tt = Theme.of(context).textTheme;
     void set(ShapeItem n, {bool record = true}) =>
         c.updateShape(n, record: record);
-    if (_bound != sh.id) {
+    if (_bound != sh.id || _bubbleCtl.text != sh.text) {
       _bound = sh.id;
+      _typing = false;
       _bubbleCtl.text = sh.text;
     }
     return Column(
@@ -928,7 +932,12 @@ class _OverlayPanelState extends State<OverlayPanel> {
                 labelText: t.ovBubbleText,
                 border: const OutlineInputBorder(),
               ),
-              onChanged: (v) => set(sh.copyWith(text: v), record: false),
+              onTap: () => _typing = false,
+              onChanged: (v) {
+                if (!_typing) c.beginGesture();
+                _typing = true;
+                set(sh.copyWith(text: v), record: false);
+              },
               onEditingComplete: c.flush,
             ),
           ),
@@ -1191,6 +1200,22 @@ class AudioTracksSection extends StatelessWidget {
             ),
             fmt: editorSecs,
           ),
+          // A song with a long opening can start further on.
+          if (sel.kind == AudioKind.music && sel.fileMs > 2000)
+            editorSlider(
+              context: context,
+              c: c,
+              id: 'audio_skip',
+              label: t.audioSkip,
+              value: sel.trimStartMs.toDouble(),
+              min: 0,
+              max: (sel.fileMs - 1000).toDouble(),
+              onChanged: (v) => c.updateAudio(
+                sel.copyWith(trimStartMs: v.round()),
+                record: false,
+              ),
+              fmt: editorSecs,
+            ),
           editorSlider(
             context: context,
             c: c,

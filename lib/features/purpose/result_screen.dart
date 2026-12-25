@@ -179,7 +179,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       case ExportPhase.error:
         _phase = _Phase.error;
       case ExportPhase.idle:
-        break;
+        // Cancelled from the notification.
+        _phase = _Phase.idle;
     }
   }
 

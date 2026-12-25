@@ -138,6 +138,9 @@ class ExportErrorEvent extends RecEvent {
   final String message;
 }
 
+/// Cancelled from the notification.
+class ExportCancelledEvent extends RecEvent {}
+
 class MediaEntry {
   const MediaEntry({
     required this.uri,
@@ -276,6 +279,8 @@ class NativeRecorder {
               (m['size'] as num).toInt(),
               mime: (m['mime'] as String?) ?? 'video/mp4',
             );
+          case 'exportCancelled':
+            return ExportCancelledEvent();
           case 'exportError':
             return ExportErrorEvent(
               m['code'] as String,

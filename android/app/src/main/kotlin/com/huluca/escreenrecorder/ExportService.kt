@@ -31,6 +31,8 @@ class ExportService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_CANCEL -> {
+                // The app can be open on the export screen: it kept saying "exporting".
+                if (exporter != null || pending != null) RecorderBus.emit(mapOf("type" to "exportCancelled"))
                 exporter?.cancel()
                 exporter = null
                 pending = null

@@ -105,7 +105,10 @@ class RecorderController extends Notifier<RecorderState> {
         _onSaved(e);
       case RecErrorEvent():
         state = state.copyWith(notice: ErrorNotice(e.code));
-      case ExportProgressEvent() || ExportDoneEvent() || ExportErrorEvent():
+      case ExportProgressEvent() ||
+          ExportDoneEvent() ||
+          ExportCancelledEvent() ||
+          ExportErrorEvent():
         break; // handled by the editor
     }
   }

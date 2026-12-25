@@ -53,6 +53,8 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
             _phase = _Phase.done;
             _result = e;
           });
+        case ExportCancelledEvent():
+          Navigator.of(context).pop();
         case ExportErrorEvent():
           setState(() => _phase = _Phase.error);
         default:

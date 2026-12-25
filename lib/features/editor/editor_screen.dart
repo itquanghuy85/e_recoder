@@ -928,7 +928,7 @@ class _Transport extends StatelessWidget {
                   child: Text.rich(
                     TextSpan(
                       children: [
-                        TextSpan(text: formatClock(c.outMs)),
+                        TextSpan(text: formatClockTenths(c.outMs)),
                         TextSpan(
                           text: ' / ${formatClock(c.project.outDurationMs)}',
                           style: TextStyle(color: cs.onSurfaceVariant),

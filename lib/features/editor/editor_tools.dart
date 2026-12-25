@@ -501,24 +501,58 @@ Widget itemLengthRow({
   required ValueChanged<double> onChanged,
 }) {
   final t = AppL10n.of(context);
+  final Widget length;
   if (lengthMs > max) {
-    return Padding(
+    length = Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.sm),
       child: Text(
         '${t.clipLength}: ${editorSecs(lengthMs.toDouble())}. ${t.clipLengthLong}',
         style: Theme.of(context).textTheme.bodyMedium,
       ),
     );
+  } else {
+    length = editorSlider(
+      context: context,
+      c: c,
+      label: t.clipLength,
+      value: lengthMs.toDouble(),
+      min: min,
+      max: max,
+      onChanged: onChanged,
+      fmt: editorSecs,
+    );
   }
-  return editorSlider(
-    context: context,
-    c: c,
-    label: t.clipLength,
-    value: lengthMs.toDouble(),
-    min: min,
-    max: max,
-    onChanged: onChanged,
-    fmt: editorSecs,
+  if (c.selectedSpan == null) return length;
+  // Exactly from this picture to that one: a slider only comes near, and a cover must not.
+  Widget edge(String id, String label, IconData icon, bool start) => Semantics(
+    identifier: id,
+    child: OutlinedButton.icon(
+      onPressed: () {
+        if (c.setEdgeAtPlayhead(start: start)) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(start ? t.edgeStartLate : t.edgeEndEarly)),
+          );
+      },
+      icon: Icon(icon),
+      label: Text(label),
+    ),
+  );
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      length,
+      Wrap(
+        spacing: Space.sm,
+        runSpacing: Space.xs,
+        children: [
+          edge('edge_start', t.edgeStart, Icons.start, true),
+          edge('edge_end', t.edgeEnd, Icons.keyboard_tab, false),
+        ],
+      ),
+      const SizedBox(height: Space.sm),
+    ],
   );
 }
 
@@ -566,6 +600,111 @@ Widget inspectorHeader(BuildContext context, EditorController c, String title) {
 
 // ---- cut ----------------------------------------------------------------------------------------
 
+/// "From here", then move on, then what to do with everything in between. Taking a piece out of the middle was
+/// two cuts, picking the right clip and deleting: the clip picked after the second cut was the one to keep.
+class _RangeRow extends StatelessWidget {
+  const _RangeRow({required this.c, required this.say});
+  final EditorController c;
+  final void Function(String) say;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: c.withPlayhead,
+    builder: (context, _) {
+      final t = AppL10n.of(context);
+      final tt = Theme.of(context).textTheme;
+      final cs = Theme.of(context).colorScheme;
+      if (c.rangeFrom == null) {
+        return Semantics(
+          identifier: 'range_start',
+          child: OutlinedButton.icon(
+            onPressed: c.startRange,
+            icon: const Icon(Icons.flag_outlined),
+            label: Text(t.rangeStart),
+          ),
+        );
+      }
+      final r = c.range;
+      Widget act(String id, IconData icon, String label, bool Function() on) =>
+          Semantics(
+            identifier: id,
+            child: OutlinedButton.icon(
+              style: id == 'range_delete'
+                  ? OutlinedButton.styleFrom(
+                      foregroundColor: cs.error,
+                      side: BorderSide(color: cs.error),
+                    )
+                  : null,
+              onPressed: r == null
+                  ? null
+                  : () {
+                      if (!on()) say(t.rangeNothing);
+                    },
+              icon: Icon(icon),
+              label: Text(label),
+            ),
+          );
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(Space.md),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              identifier: 'range_text',
+              child: Text(
+                r == null
+                    ? t.rangeMove(formatClockTenths(c.rangeFrom!))
+                    : t.rangeShown(
+                        formatClockTenths(r.from),
+                        formatClockTenths(r.to),
+                      ),
+                style: tt.bodyMedium,
+              ),
+            ),
+            const SizedBox(height: Space.sm),
+            Wrap(
+              spacing: Space.sm,
+              runSpacing: Space.xs,
+              children: [
+                act(
+                  'range_delete',
+                  Icons.delete_outline,
+                  t.rangeDelete,
+                  c.deleteRange,
+                ),
+                act(
+                  'range_speed',
+                  Icons.fast_forward,
+                  t.rangeSpeed,
+                  () => c.speedRange(4),
+                ),
+                act(
+                  'range_mute',
+                  Icons.volume_off_outlined,
+                  t.rangeMute,
+                  c.muteRange,
+                ),
+                Semantics(
+                  identifier: 'range_cancel',
+                  child: TextButton(
+                    onPressed: c.clearRange,
+                    child: Text(t.rangeCancel),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 class _CutPanel extends StatelessWidget {
   const _CutPanel({required this.c});
   final EditorController c;
@@ -591,6 +730,11 @@ class _CutPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // On top while a part is being picked: its buttons were below the edge of the panel.
+        if (c.rangeFrom != null) ...[
+          _RangeRow(c: c, say: say),
+          const SizedBox(height: Space.sm),
+        ],
         Wrap(
           spacing: Space.sm,
           runSpacing: Space.sm,
@@ -633,6 +777,7 @@ class _CutPanel extends StatelessWidget {
                 label: Text(t.cutAfter),
               ),
             ),
+            if (c.rangeFrom == null) _RangeRow(c: c, say: say),
             Semantics(
               identifier: 'cut_blank',
               child: OutlinedButton.icon(
@@ -1307,7 +1452,7 @@ extension on _MarkerPanel {
           identifier: 'marker_time',
           child: Text(
             t.markerAt(
-              editorSecs(c.project.sourceToOut(sel.takeMs).toDouble()),
+              formatClockTenths(c.project.sourceToOut(sel.takeMs)),
             ),
             style: tt.labelLarge,
           ),
@@ -1330,6 +1475,23 @@ extension on _MarkerPanel {
             onPressed: () => c.moveMarkToPlayhead(sel.id),
             icon: const Icon(Icons.vertical_align_center),
             label: Text(t.markerToPlayhead),
+          ),
+        ),
+        Semantics(
+          identifier: 'marker_zoom',
+          child: TextButton.icon(
+            onPressed: () {
+              final done = c.zoomOnMark(sel.id);
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(done ? t.markerZoomDone : t.markerZoomThere),
+                  ),
+                );
+            },
+            icon: const Icon(Icons.zoom_in),
+            label: Text(t.markerZoom),
           ),
         ),
       ],
@@ -1477,6 +1639,9 @@ class _TextPanelState extends State<_TextPanel> {
   final _ctl = TextEditingController();
   String? _bound;
 
+  /// The words typed in one go are one undo step of their own.
+  bool _typing = false;
+
   @override
   void dispose() {
     _ctl.dispose();
@@ -1538,8 +1703,10 @@ class _TextPanelState extends State<_TextPanel> {
         ],
       );
     }
-    if (_bound != sel.id) {
+    if (_bound != sel.id || _ctl.text != sel.text) {
+      // Another text, or changed from outside (Undo): the field shows what the video has.
       _bound = sel.id;
+      _typing = false;
       _ctl.text = sel.text;
     }
     if (sel.cues != null) {
@@ -1586,14 +1753,18 @@ class _TextPanelState extends State<_TextPanel> {
             ),
             // The words a new text starts with are there to be replaced, not deleted letter by letter.
             onTap: () {
+              _typing = false;
               if (_ctl.text != t.textDefault) return;
               _ctl.selection = TextSelection(
                 baseOffset: 0,
                 extentOffset: _ctl.text.length,
               );
             },
-            onChanged: (v) =>
-                c.updateText(sel.copyWith(text: v), record: false),
+            onChanged: (v) {
+              if (!_typing) c.beginGesture();
+              _typing = true;
+              c.updateText(sel.copyWith(text: v), record: false);
+            },
             onEditingComplete: c.flush,
           ),
         ),

@@ -37,6 +37,12 @@ data class CoverClip(
     val strength: Float = 0.5f,
     /** Where the rectangle ends up (null = it stays put): it glides there over the whole clip. */
     val end: FloatArray? = null,
+    /**
+     * What it hides is hidden from here to here. Wider than [startMs]..[endMs] when no picture is exactly
+     * there: the picture before stays on screen until the next one, so it has to be covered already.
+     */
+    val showFromMs: Long = startMs,
+    val showToMs: Long = endMs,
 )
 
 /** Zoom into a focus point (fractions) by [scale] between [startMs] and [endMs], with eased in/out. */

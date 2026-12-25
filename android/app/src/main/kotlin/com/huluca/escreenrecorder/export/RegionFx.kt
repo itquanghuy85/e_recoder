@@ -38,6 +38,17 @@ object RegionMath {
         return x * x * (3 - 2 * x)
     }
 
+    /**
+     * How much of the effect shows at [tMs]. Only a spotlight fades: what hides something private hides it
+     * completely from [CoverClip.showFromMs] to [CoverClip.showToMs], both included, as in the preview.
+     */
+    fun coverMix(c: CoverClip, tMs: Long): Float =
+        if (c.style == "spotlight") mix(tMs, c.startMs, c.endMs)
+        else if (tMs in c.showFromMs..c.showToMs) 1f else 0f
+
+    /** Whether [c] can show in the source window [winStart, winEnd] (both included: a still has one moment). */
+    fun inWindow(c: CoverClip, winStart: Long, winEnd: Long) = c.showToMs >= winStart && c.showFromMs <= winEnd
+
     fun modeOf(style: String) = when (style) {
         "mosaic" -> MODE_MOSAIC
         "blur" -> MODE_BLUR
@@ -116,7 +127,7 @@ private class RegionProgram(
             program.setFloatsUniform("uColor", color)
             program.setFloatUniform("uMode", mode)
             program.setFloatUniform("uParam", RegionMath.param(clip.style, clip.strength, w))
-            program.setFloatUniform("uMix", RegionMath.mix(t, clip.startMs, clip.endMs))
+            program.setFloatUniform("uMix", RegionMath.coverMix(clip, t))
             program.setFloatUniform("uCorner", 6f * w / 360f)
             program.setFloatsUniform("uSize", floatArrayOf(w.toFloat(), h.toFloat()))
             program.bindAttributesAndUniforms()

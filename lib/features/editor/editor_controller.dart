@@ -303,7 +303,7 @@ class EditorController extends ChangeNotifier {
     ).toInt();
     if (cue != m.cueStartMs) {
       _apply(
-        AutoDirector.moveFreeze(
+        AutoDirector.moveMarkParts(
           _project,
           id,
           m.takeMs,
@@ -315,11 +315,11 @@ class EditorController extends ChangeNotifier {
     seekOut(_project.sourceToOut(cue + MarkerTiming.cueMs));
   }
 
-  /// After mark [id] was dragged away from source time [from]: its still goes with it (same undo step).
+  /// After mark [id] was dragged away from source time [from]: what was made for it goes with it (same undo step).
   void endMarkDrag(String id, int from) {
     final m = _project.markers.where((e) => e.id == id).firstOrNull;
     if (m == null) return;
-    final next = AutoDirector.moveFreeze(_project, id, from, m.takeMs);
+    final next = AutoDirector.moveMarkParts(_project, id, from, m.takeMs);
     if (!identical(next, _project)) _apply(next, record: false);
   }
 
@@ -347,14 +347,14 @@ class EditorController extends ChangeNotifier {
   /// NOW is read from the project ([_parkedAutoMarks]), so undo and redo cannot leave this list out of
   /// step: it listed a mark twice after undoing a turn-off and lost it after undoing a turn-on (audit
   /// 22/12 Flutter #6).
-  final Map<String, MarkerItem> _turnedOff = {};
+  final Map<String, MarkExtras> _turnedOff = {};
 
   /// The marks turned off and still out of the video: the switch can turn them back on.
   List<MarkerItem> get _parkedAutoMarks {
     final inVideo = {for (final m in _project.markers) m.id};
     return [
-      for (final m in _turnedOff.values)
-        if (!inVideo.contains(m.id)) m,
+      for (final e in _turnedOff.values)
+        if (!inVideo.contains(e.mark.id)) e.mark,
     ];
   }
 
@@ -380,15 +380,16 @@ class EditorController extends ChangeNotifier {
   void toggleAutoMark(String id) {
     final m = _project.markers.where((e) => e.id == id).firstOrNull;
     if (m != null) {
-      _turnedOff[id] = m;
+      final (next, extras) = AutoDirector.withoutMark(_project, m);
+      _turnedOff[id] = extras;
       if (selectedId == id) selectedId = null;
       multiMarkerIds.remove(id);
-      _apply(_project.removeOverlay(id), action: EditAction.markers);
+      _apply(next, action: EditAction.markers);
       return;
     }
     final off = _turnedOff[id];
     if (off == null) return;
-    _apply(_project.upsertMarker(off), action: EditAction.markers);
+    _apply(AutoDirector.withMark(_project, off), action: EditAction.markers);
   }
 
   /// Brings back every mark turned off in the review panel, as one undoable step.
@@ -397,7 +398,7 @@ class EditorController extends ChangeNotifier {
     if (parked.isEmpty) return;
     var p = _project;
     for (final m in parked) {
-      p = p.upsertMarker(m);
+      p = AutoDirector.withMark(p, _turnedOff[m.id]!);
     }
     _apply(p, action: EditAction.markers);
   }
@@ -410,12 +411,11 @@ class EditorController extends ChangeNotifier {
     if (selectedId != null && ids.contains(selectedId)) selectedId = null;
     multiMarkerIds.removeAll(ids);
     _turnedOff.removeWhere((id, _) => ids.contains(id));
-    _apply(
-      _project.copyWith(
-        markers: _project.markers.where((m) => !ids.contains(m.id)).toList(),
-      ),
-      action: EditAction.markers,
-    );
+    var next = _project;
+    for (final m in gone) {
+      next = AutoDirector.withoutMark(next, m).$1;
+    }
+    _apply(next, action: EditAction.markers);
     return gone.length;
   }
 
@@ -771,6 +771,7 @@ class EditorController extends ChangeNotifier {
     EditAction action = EditAction.edit,
   }) {
     if (identical(next, _project)) return;
+    _rangeFrom = null;
     if (record || _gesturePending) {
       _gesturePending = false;
       _undo.add(_project);
@@ -793,6 +794,7 @@ class EditorController extends ChangeNotifier {
 
   void undo() {
     if (_undo.isEmpty) return;
+    _rangeFrom = null;
     _redo.add(_project);
     _redoActions.add(_undoActions.removeLast());
     _project = _undo.removeLast();
@@ -805,6 +807,7 @@ class EditorController extends ChangeNotifier {
 
   void redo() {
     if (_redo.isEmpty) return;
+    _rangeFrom = null;
     _undo.add(_project);
     _undoActions.add(_redoActions.removeLast());
     _project = _redo.removeLast();
@@ -1102,9 +1105,15 @@ class EditorController extends ChangeNotifier {
     final start = _project.outToSource(
       math.min(_outMs, math.max(0, _project.outDurationMs - 1000)),
     );
+    // [len] of the finished video: over a stretch played 4 times faster, 3 s of the recording were gone
+    // in under a second.
+    final to = _project.outToSource(
+      math.min(_outMs + len, _project.outDurationMs),
+    );
+    final end = to - start >= math.min(len, 500) ? to : start + len;
     return (
       start: start,
-      end: math.max(start + 1, math.min(start + len, _project.durationMs)),
+      end: math.max(start + 1, math.min(end, _project.durationMs)),
     );
   }
 
@@ -1742,8 +1751,158 @@ class EditorController extends ChangeNotifier {
     selectedId = null;
     // Deleted by hand: not something the review panel should offer to turn back on.
     _turnedOff.remove(id);
-    _apply(_project.removeOverlay(id), action: EditAction.edit);
+    final mark = _project.markers.where((m) => m.id == id).firstOrNull;
+    _apply(
+      mark != null
+          ? AutoDirector.withoutMark(_project, mark).$1
+          : _project.removeOverlay(id),
+      action: EditAction.edit,
+    );
   }
+
+  /// Zooms in on what mark [id] points at while it shows. False when a zoom is already there.
+  bool zoomOnMark(String id) {
+    final m = _project.markers.where((e) => e.id == id).firstOrNull;
+    if (m == null) return false;
+    final z = AutoDirector.zoomOnMark(_project, m, directorOptions);
+    if (z == null) return false;
+    _apply(_project.upsertZoom(z), action: EditAction.clip);
+    return true;
+  }
+
+  /// Start and end (source time) of the selected item that shows for a while: text, cover, zoom, picture
+  /// or shape. Null for anything else.
+  ({int start, int end})? get selectedSpan {
+    final id = selectedId;
+    for (final e in _project.texts) {
+      if (e.id == id && e.cues == null) return (start: e.startMs, end: e.endMs);
+    }
+    for (final e in _project.covers) {
+      if (e.id == id) return (start: e.startMs, end: e.endMs);
+    }
+    for (final e in _project.zooms) {
+      if (e.id == id) return (start: e.startMs, end: e.endMs);
+    }
+    for (final e in _project.images) {
+      if (e.id == id) return (start: e.startMs, end: e.endMs);
+    }
+    for (final e in _project.shapes) {
+      if (e.id == id) return (start: e.startMs, end: e.endMs);
+    }
+    return null;
+  }
+
+  /// The selected item starts ([start]) or ends where the playhead is. False when that leaves (nearly)
+  /// nothing of it.
+  bool setEdgeAtPlayhead({required bool start}) {
+    final span = selectedSpan;
+    if (span == null) return false;
+    final at = sourceMs;
+    final a = start ? at : span.start;
+    final b = start ? span.end : at;
+    final zoom = _project.zooms.where((e) => e.id == selectedId).firstOrNull;
+    if (b - a < (zoom != null ? 800 : 300)) return false;
+    final id = selectedId;
+    if (zoom != null) {
+      _apply(
+        _project.upsertZoom(zoom.copyWith(startMs: a, endMs: b)),
+        action: EditAction.clip,
+      );
+      return true;
+    }
+    _apply(
+      _project.copyWith(
+        texts: [
+          for (final e in _project.texts)
+            e.id == id ? e.copyWith(startMs: a, endMs: b) : e,
+        ],
+        covers: [
+          for (final e in _project.covers)
+            e.id == id ? e.copyWith(startMs: a, endMs: b) : e,
+        ],
+        images: [
+          for (final e in _project.images)
+            e.id == id ? e.copyWith(startMs: a, endMs: b) : e,
+        ],
+        shapes: [
+          for (final e in _project.shapes)
+            e.id == id ? e.copyWith(startMs: a, endMs: b) : e,
+        ],
+      ),
+      action: EditAction.text,
+    );
+    return true;
+  }
+
+  // ---- a part of the video, from one moment to another ------------------------------------------
+
+  int? _rangeFrom;
+
+  /// Where the part being picked starts (time in the finished video), or null. Any other edit forgets it:
+  /// the times after it are not the same any more.
+  int? get rangeFrom => _rangeFrom;
+
+  void startRange() {
+    _rangeFrom = _outMs;
+    notifyListeners();
+  }
+
+  void clearRange() {
+    _rangeFrom = null;
+    notifyListeners();
+  }
+
+  /// The picked part in order of time: from [rangeFrom] to the playhead. Null when it is too short.
+  ({int from, int to})? get range {
+    final a = _rangeFrom;
+    if (a == null || (_outMs - a).abs() < EditProject.minSegmentMs) return null;
+    return (from: math.min(a, _outMs), to: math.max(a, _outMs));
+  }
+
+  /// Cuts the picked part out of its clips and hands the clips it is made of to [change], all as one undo
+  /// step. False when there is nothing to do there.
+  bool _onRange(EditProject Function(EditProject p, Set<int> clips) change) {
+    final r = range;
+    if (r == null) return false;
+    final p = _project.splitAtOut(r.to).splitAtOut(r.from);
+    final starts = p.segmentOutStarts;
+    // A cut too close to one that is there is not made: a clip belongs to the part when its middle does.
+    final clips = {
+      for (var i = 0; i < p.segments.length; i++)
+        if (starts[i] + p.segments[i].outLengthMs / 2 > r.from &&
+            starts[i] + p.segments[i].outLengthMs / 2 < r.to)
+          i,
+    };
+    if (clips.isEmpty) return false;
+    final next = change(p, clips);
+    if (identical(next, p)) return false;
+    multiSelected.clear();
+    _apply(next, action: EditAction.clip);
+    selectedSegment = clips.first.clamp(0, _project.segments.length - 1);
+    seekOut(r.from);
+    return true;
+  }
+
+  bool deleteRange() => _onRange(
+    (p, clips) => clips.length < p.segments.length ? p.deleteSegments(clips) : p,
+  );
+
+  bool speedRange(double speed) => _onRange((p, clips) {
+    var out = p;
+    for (final i in clips) {
+      out = out.setSpeed(i, speed);
+    }
+    return out;
+  });
+
+  bool muteRange() => _onRange(
+    (p, clips) => p.copyWith(
+      segments: [
+        for (var i = 0; i < p.segments.length; i++)
+          clips.contains(i) ? p.segments[i].copyWith(volume: 0) : p.segments[i],
+      ],
+    ),
+  );
 
   /// A drag/slider gesture is many updates: one undo step, recorded with its first change. A touch that
   /// changes nothing leaves the history alone (it used to add an empty step and wipe Redo).
@@ -2253,6 +2412,17 @@ class EditorController extends ChangeNotifier {
     exportState = const ExportState(phase: ExportPhase.running);
     notifyListeners();
     await flush();
+    // Written once and then copied to the gallery: twice the size. Said now, not after minutes of work.
+    final need = plan.bitrate / 8 * _project.outDurationMs / 1000;
+    final free = await native.freeSpace().catchError((_) => -1);
+    if (free >= 0 && free < need * 1.2) {
+      exportState = const ExportState(
+        phase: ExportPhase.error,
+        errorCode: 'save_failed',
+      );
+      notifyListeners();
+      return;
+    }
     try {
       await native.startExport(
         _project.toExportMap(
@@ -2298,6 +2468,9 @@ class EditorController extends ChangeNotifier {
           progress: 1,
           result: e,
         );
+        notifyListeners();
+      case ExportCancelledEvent():
+        exportState = const ExportState();
         notifyListeners();
       case ExportErrorEvent():
         exportState = ExportState(

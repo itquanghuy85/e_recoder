@@ -31,6 +31,27 @@ class RegionMathTest {
         assertEquals(0.5f, RegionMath.mix(3940, 1000, 4000), eps)
     }
 
+    @Test fun whatHidesHidesCompletelyFromTheFirstToTheLastMoment() {
+        for (style in listOf("solid", "blur", "mosaic")) {
+            val c = CoverClip(0f, 0f, 1f, 1f, 1000, 4000, 0, style)
+            for (t in listOf(1000L, 1001L, 2500L, 4000L)) assertEquals("$style $t", 1f, RegionMath.coverMix(c, t), 0f)
+            assertEquals(0f, RegionMath.coverMix(c, 999), 0f)
+            assertEquals(0f, RegionMath.coverMix(c, 4001), 0f)
+        }
+        // the picture on screen since 0.6 s stays until the next one: it is covered too
+        val early = CoverClip(0f, 0f, 1f, 1f, 1000, 4000, 0, showFromMs = 599)
+        assertEquals(1f, RegionMath.coverMix(early, 600), 0f)
+        // a spotlight hides nothing: it still fades
+        assertEquals(0.5f, RegionMath.coverMix(CoverClip(0f, 0f, 1f, 1f, 1000, 4000, 0, "spotlight"), 1060), eps)
+    }
+
+    @Test fun aStillAtEitherEndOfACoverIsCovered() {
+        val c = CoverClip(0f, 0f, 1f, 1f, 1000, 4000, 0)
+        assertTrue(RegionMath.inWindow(c, 1000, 1001))
+        assertTrue(RegionMath.inWindow(c, 4000, 4001))
+        assertTrue(!RegionMath.inWindow(c, 4001, 4002))
+    }
+
     @Test fun shaderParameterFollowsTheStyle() {
         // 1080 px wide frame: mosaic cell 21.6..86.4 px, blur radius 16.2..48.6 px.
         assertEquals(21.6f, RegionMath.param("mosaic", 0f, 1080), 1e-3f)
