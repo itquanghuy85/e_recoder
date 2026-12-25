@@ -225,10 +225,16 @@ abstract final class TouchPlan {
   /// Freeze points for the meaningful touches: touches closer than [mergeMs] share one freeze (the
   /// first one's moment), and a touch can carry its own [TouchEvent.pauseMs]. Typing is not handled
   /// here (the director freezes before and after a typing step itself).
+  ///
+  /// A tap that changes the screen within [quickChangeMs] keeps a freeze of its own unless it is closer
+  /// than [apartMs]: its mark must be gone before the new screen, so without the freeze it shows for a
+  /// few tenths of a second, and on a still page, recorded at 2 pictures a second, not at all.
   static List<FreezeAt> freezes(
     List<TouchEvent> events,
     int defaultMs, {
     int mergeMs = 1500,
+    int quickChangeMs = 1000,
+    int apartMs = 800,
   }) {
     final taps = events.where((e) => e.kind == TouchKind.tap).toList()
       ..sort((a, b) => a.tMs.compareTo(b.tMs));
@@ -237,7 +243,9 @@ abstract final class TouchPlan {
     for (final e in taps) {
       final ms = (e.pauseMs ?? defaultMs).clamp(0, 1500);
       if (ms <= 0) continue;
-      if (lastT != null && e.tMs - lastT < mergeMs) continue;
+      final change = e.changeMs;
+      final quick = change != null && change - e.tMs < quickChangeMs;
+      if (lastT != null && e.tMs - lastT < (quick ? apartMs : mergeMs)) continue;
       out.add((tMs: e.tMs, ms: ms));
       lastT = e.tMs;
     }

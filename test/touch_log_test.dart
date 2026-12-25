@@ -460,4 +460,18 @@ void main() {
     expect(TouchKind.of(null), TouchKind.tap);
     expect(TouchKind.of('swipe'), TouchKind.swipe);
   });
+
+  test('a tap that opens a page keeps its own freeze soon after another tap', () {
+    TouchEvent tap(int t, {int? change}) =>
+        TouchEvent(tMs: t, kind: TouchKind.tap, x: 0.5, y: 0.5, changeMs: change);
+    List<int> at(List<TouchEvent> e) =>
+        [for (final f in TouchPlan.freezes(e, 800)) f.tMs];
+    // Z Fold cover screen, 25/12: the 4th tap opened a page and its number was never seen.
+    expect(at([tap(10000), tap(11310, change: 11960)]), [10000, 11310]);
+    // Nothing opens, or only much later: they still share one freeze.
+    expect(at([tap(10000), tap(11310)]), [10000]);
+    expect(at([tap(10000), tap(11310, change: 13000)]), [10000]);
+    // Two quick taps never freeze twice.
+    expect(at([tap(10000), tap(10500, change: 11100)]), [10000]);
+  });
 }
