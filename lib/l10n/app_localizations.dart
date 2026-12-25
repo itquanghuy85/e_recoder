@@ -1204,7 +1204,7 @@ abstract class AppL10n {
   /// No description provided for @autoRun.
   ///
   /// In vi, this message translates to:
-  /// **'Dựng tự động'**
+  /// **'Phóng to và tua nhanh theo dấu đã có'**
   String get autoRun;
 
   /// No description provided for @autoRunning.
@@ -1588,7 +1588,7 @@ abstract class AppL10n {
   /// No description provided for @markerAddHint.
   ///
   /// In vi, this message translates to:
-  /// **'Đưa đầu phát tới đúng lúc bạn bấm. Dấu sẽ hiện báo trước 0,5 giây, rồi mới tới lúc bấm.'**
+  /// **'Đưa vạch tới đúng lúc bạn bấm. Dấu sẽ hiện báo trước 0,5 giây, rồi mới tới lúc bấm.'**
   String get markerAddHint;
 
   /// No description provided for @clipHold.
@@ -3406,7 +3406,7 @@ abstract class AppL10n {
   /// No description provided for @inputModeTitle.
   ///
   /// In vi, this message translates to:
-  /// **'Xử lý nhập liệu'**
+  /// **'Khi gõ phím'**
   String get inputModeTitle;
 
   /// No description provided for @inputModeMerge.
@@ -3448,7 +3448,7 @@ abstract class AppL10n {
   /// No description provided for @autoFromTouches.
   ///
   /// In vi, this message translates to:
-  /// **'Dựng từ lần chạm'**
+  /// **'Tìm lần chạm và đặt dấu'**
   String get autoFromTouches;
 
   /// No description provided for @autoFromTouchesRunning.
@@ -3508,13 +3508,13 @@ abstract class AppL10n {
   /// No description provided for @autoMarksSummary.
   ///
   /// In vi, this message translates to:
-  /// **'Nghe {heard} lần chạm · {marks} dấu · {estimated} vị trí ước lượng'**
+  /// **'Thấy {heard} lần chạm · {marks} dấu · {estimated} dấu cần kiểm tra vị trí'**
   String autoMarksSummary(int heard, int marks, int estimated);
 
   /// No description provided for @autoMarksEstimated.
   ///
   /// In vi, this message translates to:
-  /// **'Vị trí ước lượng'**
+  /// **'Cần kiểm tra vị trí'**
   String get autoMarksEstimated;
 
   /// No description provided for @autoMarksTurnOff.
@@ -4842,6 +4842,84 @@ abstract class AppL10n {
   /// In vi, this message translates to:
   /// **'Đã đổi kiểu {n} chữ khác'**
   String textLookAllDone(int n);
+
+  /// No description provided for @deleteManyTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá {n} video?'**
+  String deleteManyTitle(int n);
+
+  /// No description provided for @deleteManyBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các video đã chọn sẽ bị xoá khỏi máy và không khôi phục được.'**
+  String get deleteManyBody;
+
+  /// No description provided for @deleteManyDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xoá {n} video'**
+  String deleteManyDone(int n);
+
+  /// No description provided for @deleteManyPart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xoá {n} video, {left} video chưa xoá được.'**
+  String deleteManyPart(int n, int left);
+
+  /// No description provided for @resultShareOriginal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chia sẻ bản gốc'**
+  String get resultShareOriginal;
+
+  /// No description provided for @dontRemind.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không nhắc nữa'**
+  String get dontRemind;
+
+  /// No description provided for @markerPrev.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dấu trước'**
+  String get markerPrev;
+
+  /// No description provided for @markerNext.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dấu sau'**
+  String get markerNext;
+
+  /// No description provided for @markerEarlier.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sớm hơn 0,1 giây'**
+  String get markerEarlier;
+
+  /// No description provided for @markerLater.
+  ///
+  /// In vi, this message translates to:
+  /// **'Muộn hơn 0,1 giây'**
+  String get markerLater;
+
+  /// No description provided for @markerToPlayhead.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dời dấu tới vạch'**
+  String get markerToPlayhead;
+
+  /// No description provided for @autoTuning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tuỳ chỉnh cách dựng'**
+  String get autoTuning;
+
+  /// No description provided for @markerAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lúc {at}'**
+  String markerAt(String at);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

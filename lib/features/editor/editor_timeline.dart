@@ -67,7 +67,8 @@ class EditorTimelineState extends State<EditorTimeline> {
   static const double _minPx = 0.00002;
   static const double rulerH = 22;
   static const double videoH = 50;
-  static const double rowH = 26;
+  /// Height of a mark, text or music row: taller where there is room (a tablet, an unfolded foldable).
+  double rowH = 26;
   static const double gap = 4;
 
   // drag state
@@ -356,6 +357,22 @@ class EditorTimelineState extends State<EditorTimeline> {
     for (final ch in chips.reversed) {
       if (_chipRect(ch, w).contains(pos)) return (chip: ch, grab: _Grab.body);
     }
+    // A finger is wider than a short mark: a tap just beside one still picks it, the nearest first.
+    if (!handles) {
+      _Chip? near;
+      var best = double.infinity;
+      for (final ch in chips) {
+        if (ch.kind == _Kind.segment) continue;
+        final r = _chipRect(ch, w);
+        if (pos.dy < r.top - gap / 2 || pos.dy > r.bottom + gap / 2) continue;
+        final off = math.max(r.left - pos.dx, pos.dx - r.right);
+        if (off <= 12 && off < best) {
+          best = off;
+          near = ch;
+        }
+      }
+      if (near != null) return (chip: near, grab: _Grab.body);
+    }
     return (chip: null, grab: _Grab.none);
   }
 
@@ -598,6 +615,10 @@ class EditorTimelineState extends State<EditorTimeline> {
       _scrubbing = false;
       widget.onScrubEnd?.call();
     }
+    if (_dKind == _Kind.marker && _dOrig is MarkerItem) {
+      final o = _dOrig! as MarkerItem;
+      c.endMarkDrag(o.id, o.takeMs);
+    }
     if (_dKind != null) c.flush();
     _dKind = null;
     if (_snapOut != null) setState(() => _snapOut = null);
@@ -750,6 +771,7 @@ class EditorTimelineState extends State<EditorTimeline> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    rowH = MediaQuery.sizeOf(context).shortestSide >= 600 ? 34 : 26;
     return ListenableBuilder(
       listenable: c.withPlayhead,
       builder: (context, _) {

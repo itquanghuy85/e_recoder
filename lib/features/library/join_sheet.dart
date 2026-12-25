@@ -102,7 +102,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final native = ref.read(nativeRecorderProvider);
-    return Padding(
+    // Back while joining closed the sheet and left the job running with no progress and no Cancel.
+    return PopScope(
+      canPop: _phase != _Phase.running,
+      child: Padding(
       padding: EdgeInsets.fromLTRB(
         Space.xl,
         Space.xl,
@@ -179,12 +182,20 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
                 const SizedBox(height: Space.lg),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                OverflowBar(
+                  alignment: MainAxisAlignment.end,
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(t.close),
+                    ),
+                    const SizedBox(width: Space.sm),
+                    Semantics(
+                      identifier: 'join_share',
+                      child: TextButton(
+                        onPressed: () => native.share(_result!.uri),
+                        child: Text(t.menuShare),
+                      ),
                     ),
                     const SizedBox(width: Space.sm),
                     Semantics(
@@ -219,6 +230,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
             ),
           },
         ],
+      ),
       ),
     );
   }

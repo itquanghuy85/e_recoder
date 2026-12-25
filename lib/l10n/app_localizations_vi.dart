@@ -615,7 +615,7 @@ class AppL10nVi extends AppL10n {
   String get autoIdleOpt => 'Tua nhanh đoạn đứng yên';
 
   @override
-  String get autoRun => 'Dựng tự động';
+  String get autoRun => 'Phóng to và tua nhanh theo dấu đã có';
 
   @override
   String get autoRunning => 'Đang phân tích video…';
@@ -832,7 +832,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get markerAddHint =>
-      'Đưa đầu phát tới đúng lúc bạn bấm. Dấu sẽ hiện báo trước 0,5 giây, rồi mới tới lúc bấm.';
+      'Đưa vạch tới đúng lúc bạn bấm. Dấu sẽ hiện báo trước 0,5 giây, rồi mới tới lúc bấm.';
 
   @override
   String get clipHold => 'Dấu hiện';
@@ -1791,7 +1791,7 @@ class AppL10nVi extends AppL10n {
   String get touchGuideRecheck => 'Kiểm tra lại';
 
   @override
-  String get inputModeTitle => 'Xử lý nhập liệu';
+  String get inputModeTitle => 'Khi gõ phím';
 
   @override
   String get inputModeMerge => 'Gộp thành một bước “Nhập liệu”';
@@ -1813,7 +1813,7 @@ class AppL10nVi extends AppL10n {
       'Video dừng đúng lúc chạm trong khoảng thời gian này (0 = không dừng). Các lần chạm cách nhau dưới 1,5 giây dùng chung một lần dừng. Đoạn dừng không bị tua nhanh. Phóng to chỉ áp dụng khi biết vị trí chạm.';
 
   @override
-  String get autoFromTouches => 'Dựng từ lần chạm';
+  String get autoFromTouches => 'Tìm lần chạm và đặt dấu';
 
   @override
   String get autoFromTouchesRunning => 'Đang tìm lần chạm…';
@@ -1851,11 +1851,11 @@ class AppL10nVi extends AppL10n {
 
   @override
   String autoMarksSummary(int heard, int marks, int estimated) {
-    return 'Nghe $heard lần chạm · $marks dấu · $estimated vị trí ước lượng';
+    return 'Thấy $heard lần chạm · $marks dấu · $estimated dấu cần kiểm tra vị trí';
   }
 
   @override
-  String get autoMarksEstimated => 'Vị trí ước lượng';
+  String get autoMarksEstimated => 'Cần kiểm tra vị trí';
 
   @override
   String get autoMarksTurnOff => 'Tắt dấu này';
@@ -2593,5 +2593,53 @@ class AppL10nVi extends AppL10n {
   @override
   String textLookAllDone(int n) {
     return 'Đã đổi kiểu $n chữ khác';
+  }
+
+  @override
+  String deleteManyTitle(int n) {
+    return 'Xoá $n video?';
+  }
+
+  @override
+  String get deleteManyBody =>
+      'Các video đã chọn sẽ bị xoá khỏi máy và không khôi phục được.';
+
+  @override
+  String deleteManyDone(int n) {
+    return 'Đã xoá $n video';
+  }
+
+  @override
+  String deleteManyPart(int n, int left) {
+    return 'Đã xoá $n video, $left video chưa xoá được.';
+  }
+
+  @override
+  String get resultShareOriginal => 'Chia sẻ bản gốc';
+
+  @override
+  String get dontRemind => 'Không nhắc nữa';
+
+  @override
+  String get markerPrev => 'Dấu trước';
+
+  @override
+  String get markerNext => 'Dấu sau';
+
+  @override
+  String get markerEarlier => 'Sớm hơn 0,1 giây';
+
+  @override
+  String get markerLater => 'Muộn hơn 0,1 giây';
+
+  @override
+  String get markerToPlayhead => 'Dời dấu tới vạch';
+
+  @override
+  String get autoTuning => 'Tuỳ chỉnh cách dựng';
+
+  @override
+  String markerAt(String at) {
+    return 'Lúc $at';
   }
 }

@@ -153,7 +153,15 @@ class FakeRecorder implements NativeRecorder {
   @override
   Future<String> rename(String uri, String name) async => 'ok';
   @override
-  Future<String> delete(String uri) async => 'ok';
+  Future<String> delete(String uri) async {
+    if (undeletable.contains(uri)) return 'error';
+    deleted.add(uri);
+    return 'ok';
+  }
+
+  final deleted = <String>[];
+  final undeletable = <String>{};
+
   @override
   Future<void> share(String uri) async => calls.add('share');
 

@@ -15,6 +15,7 @@ import '../editor/editor_screen.dart';
 import '../editor/editor_stage.dart';
 import '../editor/scrub_seeker.dart';
 import '../editor/project_store.dart';
+import '../library/delete_dialog.dart';
 import '../library/media_repository.dart';
 import '../library/player_screen.dart';
 import '../marker/marker_settings.dart';
@@ -216,6 +217,31 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     ExportQuality.p720 => t.resolution720,
     ExportQuality.p480 => t.resolution480,
   };
+
+  /// A recording that went wrong can go right here instead of being looked up in the Library.
+  Future<void> _delete() async {
+    final t = AppL10n.of(context);
+    final yes = await confirmDelete(
+      context,
+      title: t.deleteTitle,
+      body: t.deleteBody(widget.entry.name),
+    );
+    if (!yes || !mounted) return;
+    _driver?.pause();
+    final r = await ref.read(nativeRecorderProvider).delete(widget.entry.uri);
+    ref.invalidate(mediaListProvider);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          r == 'ok'
+              ? t.deleteDone
+              : (r == 'needs_permission' ? t.needsPermission : t.genericError),
+        ),
+      ),
+    );
+    if (r == 'ok') Navigator.of(context).pop();
+  }
 
   Future<void> _edit() async {
     _driver?.pause();
@@ -592,6 +618,33 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t.resultTitle),
+          actions: [
+            Semantics(
+              identifier: 'result_share_original',
+              child: IconButton(
+                key: const ValueKey('result_share_original'),
+                tooltip: t.resultShareOriginal,
+                onPressed: busy
+                    ? null
+                    : () => ref
+                          .read(nativeRecorderProvider)
+                          .share(widget.entry.uri),
+                icon: const Icon(Icons.share_outlined),
+              ),
+            ),
+            Semantics(
+              identifier: 'result_delete',
+              child: IconButton(
+                key: const ValueKey('result_delete'),
+                tooltip: t.menuDelete,
+                color: c.error,
+                // Not while the file is being read for its marks or exported.
+                onPressed: busy || _phase == _Phase.building ? null : _delete,
+                icon: const Icon(Icons.delete_outline),
+              ),
+            ),
+            const SizedBox(width: Space.sm),
+          ],
         ),
         body: SafeArea(
           // A phone turned sideways has too little height for the column: the preview and the

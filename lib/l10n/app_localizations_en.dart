@@ -617,7 +617,7 @@ class AppL10nEn extends AppL10n {
   String get autoIdleOpt => 'Speed up still stretches';
 
   @override
-  String get autoRun => 'Direct automatically';
+  String get autoRun => 'Zoom and speed up from the marks';
 
   @override
   String get autoRunning => 'Analysing the video…';
@@ -1816,7 +1816,7 @@ class AppL10nEn extends AppL10n {
       'The picture freezes for this long at each press (0 = never). Presses closer than 1.5 s share one freeze. Frozen moments are never sped up. The zoom only applies when the place of the press is known.';
 
   @override
-  String get autoFromTouches => 'Build from touches';
+  String get autoFromTouches => 'Find taps and add marks';
 
   @override
   String get autoFromTouchesRunning => 'Looking for touches…';
@@ -1854,7 +1854,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String autoMarksSummary(int heard, int marks, int estimated) {
-    return 'Heard $heard taps · $marks marks · $estimated estimated places';
+    return 'Found $heard taps · $marks marks · $estimated to check';
   }
 
   @override
@@ -2598,5 +2598,53 @@ class AppL10nEn extends AppL10n {
   @override
   String textLookAllDone(int n) {
     return 'Changed the look of $n other texts';
+  }
+
+  @override
+  String deleteManyTitle(int n) {
+    return 'Delete $n videos?';
+  }
+
+  @override
+  String get deleteManyBody =>
+      'The selected videos will be deleted from this phone and cannot be recovered.';
+
+  @override
+  String deleteManyDone(int n) {
+    return 'Deleted $n videos';
+  }
+
+  @override
+  String deleteManyPart(int n, int left) {
+    return 'Deleted $n videos; $left could not be deleted.';
+  }
+
+  @override
+  String get resultShareOriginal => 'Share the original';
+
+  @override
+  String get dontRemind => 'Do not remind me again';
+
+  @override
+  String get markerPrev => 'Previous mark';
+
+  @override
+  String get markerNext => 'Next mark';
+
+  @override
+  String get markerEarlier => '0.1 s earlier';
+
+  @override
+  String get markerLater => '0.1 s later';
+
+  @override
+  String get markerToPlayhead => 'Move to the playhead';
+
+  @override
+  String get autoTuning => 'Fine-tune';
+
+  @override
+  String markerAt(String at) {
+    return 'At $at';
   }
 }

@@ -96,5 +96,5 @@ tags:
           start: 50%, 92%
           end: 50%, 84%
           duration: 500
-- assertVisible: "Nghe [1-9][0-9]* lần chạm · [1-9][0-9]* dấu.*"
+- assertVisible: "Thấy [1-9][0-9]* lần chạm · [1-9][0-9]* dấu.*"
 - takeScreenshot: artifacts/clean_auto_review

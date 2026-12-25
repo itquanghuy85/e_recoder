@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/app_tokens.dart';
 import '../editor/editor_screen.dart';
 import '../record/recorder_controller.dart';
+import 'delete_dialog.dart';
 import 'join_sheet.dart';
 import 'media_repository.dart';
 import 'media_tile.dart';
@@ -100,34 +101,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   Future<void> _delete(MediaEntry e) async {
     final t = AppL10n.of(context);
-    final c = Theme.of(context).colorScheme;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.deleteTitle),
-        content: Text(t.deleteBody(e.name)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(t.cancel),
-          ),
-          // Destructive action stays outlined: it never reads as the primary choice.
-          Semantics(
-            identifier: 'delete_confirm',
-            child: OutlinedButton(
-              key: const ValueKey('delete_confirm'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.error,
-                side: BorderSide(color: c.error),
-              ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(t.menuDelete),
-            ),
-          ),
-        ],
-      ),
+    final yes = await confirmDelete(
+      context,
+      title: t.deleteTitle,
+      body: t.deleteBody(e.name),
     );
-    if (yes != true) return;
+    if (!yes) return;
     final r = await ref.read(nativeRecorderProvider).delete(e.uri);
     ref.invalidate(mediaListProvider);
     if (!mounted) return;
@@ -135,6 +114,38 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       r == 'ok'
           ? t.deleteDone
           : (r == 'needs_permission' ? t.needsPermission : t.genericError),
+    );
+  }
+
+  /// Deletes every picked video after one question. What could not be deleted stays picked.
+  Future<void> _deletePicked() async {
+    final t = AppL10n.of(context);
+    final uris = [..._picked];
+    final yes = await confirmDelete(
+      context,
+      title: t.deleteManyTitle(uris.length),
+      body: t.deleteManyBody,
+    );
+    if (!yes) return;
+    final native = ref.read(nativeRecorderProvider);
+    final gone = <String>[];
+    for (final uri in uris) {
+      try {
+        if (await native.delete(uri) == 'ok') gone.add(uri);
+      } catch (_) {
+        // Counted below as not deleted.
+      }
+    }
+    ref.invalidate(mediaListProvider);
+    if (!mounted) return;
+    setState(() {
+      _picked.removeWhere(gone.contains);
+      if (_picked.isEmpty) _selecting = false;
+    });
+    _toast(
+      gone.length == uris.length
+          ? t.deleteManyDone(gone.length)
+          : t.deleteManyPart(gone.length, uris.length - gone.length),
     );
   }
 
@@ -366,6 +377,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 children: [
                   TextButton(onPressed: _exitSelection, child: Text(t.cancel)),
                   const Spacer(),
+                  Semantics(
+                    identifier: 'library_delete',
+                    child: IconButton(
+                      key: const ValueKey('library_delete'),
+                      tooltip: t.menuDelete,
+                      color: c.error,
+                      onPressed: _picked.isEmpty ? null : _deletePicked,
+                      icon: const Icon(Icons.delete_outline),
+                    ),
+                  ),
+                  const SizedBox(width: Space.sm),
                   Semantics(
                     identifier: 'library_join',
                     child: FilledButton.icon(

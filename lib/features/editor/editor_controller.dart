@@ -293,6 +293,52 @@ class EditorController extends ChangeNotifier {
     seekOut(_project.sourceToOut(m.takeMs));
   }
 
+  /// Moves a mark so that its press is at source time [takeMs], and the playhead with it. One undo step.
+  void moveMarkTo(String id, int takeMs) {
+    final m = _project.markers.where((e) => e.id == id).firstOrNull;
+    if (m == null) return;
+    final cue = (takeMs - MarkerTiming.cueMs).clamp(
+      0,
+      math.max(0, _project.durationMs - 300),
+    ).toInt();
+    if (cue != m.cueStartMs) {
+      _apply(
+        AutoDirector.moveFreeze(
+          _project,
+          id,
+          m.takeMs,
+          cue + MarkerTiming.cueMs,
+        ).upsertMarker(m.copyWith(cueStartMs: cue)),
+        action: EditAction.markers,
+      );
+    }
+    seekOut(_project.sourceToOut(cue + MarkerTiming.cueMs));
+  }
+
+  /// After mark [id] was dragged away from source time [from]: its still goes with it (same undo step).
+  void endMarkDrag(String id, int from) {
+    final m = _project.markers.where((e) => e.id == id).firstOrNull;
+    if (m == null) return;
+    final next = AutoDirector.moveFreeze(_project, id, from, m.takeMs);
+    if (!identical(next, _project)) _apply(next, record: false);
+  }
+
+  /// The mark's press goes where the playhead is.
+  void moveMarkToPlayhead(String id) => moveMarkTo(id, _newSpan(0).start);
+
+  /// The mark before (-1) or after (1) [id] in time, or null at the end of the row.
+  MarkerItem? markBeside(String id, int step) {
+    final all = [..._project.markers]
+      ..sort((a, b) => a.takeMs.compareTo(b.takeMs));
+    final i = all.indexWhere((m) => m.id == id) + step;
+    return i < 0 || i >= all.length ? null : all[i];
+  }
+
+  /// The marks "change all" works on: the ticked ones, or every one.
+  Iterable<MarkerItem> get batchMarks => multiMarkerIds.isEmpty
+      ? _project.markers
+      : _project.markers.where((m) => multiMarkerIds.contains(m.id));
+
   /// How many marks stand on a guessed place instead of one seen in the video.
   int get estimatedMarkCount =>
       _project.markers.where((m) => m.estimated).length;

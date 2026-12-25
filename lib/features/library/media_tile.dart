@@ -111,7 +111,8 @@ class MediaTile extends StatelessWidget {
                       ),
                     ].nonNulls.join(' · '),
                     style: tt.bodySmall?.copyWith(color: c.onSurfaceVariant),
-                    maxLines: 1,
+                    // A large font needs the second line: the date is what tells the videos apart.
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

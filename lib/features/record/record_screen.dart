@@ -19,6 +19,7 @@ import '../purpose/ready_check_screen.dart';
 import '../purpose/result_screen.dart';
 import '../library/media_tile.dart';
 import '../library/player_screen.dart';
+import '../library/video_thumb.dart';
 import 'rec_settings.dart';
 import 'recorder_controller.dart';
 import 'tally_rim.dart';
@@ -32,6 +33,7 @@ class RecordScreen extends ConsumerStatefulWidget {
 
 class _RecordScreenState extends ConsumerState<RecordScreen> {
   static const _touchNoticeKey = 'privacy.touchNoticeSeen';
+  static const _tapsOffQuietKey = 'record.tapsOffQuiet';
 
   Future<void> _start() async {
     final t = AppL10n.of(context);
@@ -93,14 +95,35 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
       await store.setBool(_touchNoticeKey, true);
       if (!mounted) return;
     }
-    if (watchesTouches && await _tapsOff()) {
+    if (watchesTouches &&
+        !store.getBool(_tapsOffQuietKey, false) &&
+        await _tapsOff()) {
       if (!mounted) return;
+      var quiet = false;
       final go = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           key: const ValueKey('taps_off_dialog'),
           title: Text(t.tapsOffTitle),
-          content: Text(t.tapsOffBody),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t.tapsOffBody),
+                StatefulBuilder(
+                  builder: (_, set) => CheckboxListTile(
+                    key: const ValueKey('taps_off_quiet'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(t.dontRemind),
+                    value: quiet,
+                    onChanged: (v) => set(() => quiet = v ?? false),
+                  ),
+                ),
+              ],
+            ),
+          ),
           actions: [
             TextButton(
               key: const ValueKey('taps_off_continue'),
@@ -123,6 +146,9 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         return;
       }
       if (go != true) return;
+      // The result screen still says how to get marks.
+      if (quiet) await store.setBool(_tapsOffQuietKey, true);
+      if (!mounted) return;
     }
     final needs = ReadyNeeds(
       mic: rec.mic || rec.system,
@@ -288,138 +314,213 @@ class _IdleView extends ConsumerWidget {
     final list = ref.watch(mediaListProvider);
     final purpose = ref.watch(purposeProvider);
 
-    // The options scroll; the Start button stays pinned at the bottom whatever their length.
-    return Column(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              Space.lg,
-              Space.lg,
-              Space.lg,
-              Space.md,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(t.appTitle, style: tt.headlineSmall),
-                if (defaultTargetPlatform == TargetPlatform.iOS) ...[
-                  const SizedBox(height: Space.sm),
-                  Semantics(
-                    identifier: 'ios_notice',
-                    child: Text(t.iosNoRecording, style: tt.bodyMedium),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      key: const ValueKey('ios_more'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SetupGuideScreen(),
-                        ),
-                      ),
-                      child: Text(t.iosMore),
-                    ),
-                  ),
-                ],
-                const SetupBanner(),
-                const SizedBox(height: Space.lg),
-                // One tap changes the purpose; each purpose keeps its own settings (see PurposeNotifier).
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<Purpose>(
-                    key: const ValueKey('purpose_selector'),
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final p in Purpose.values)
-                        ButtonSegment(
-                          value: p,
-                          label: Semantics(
-                            identifier: 'purpose_${p.name}',
-                            child: Text(
-                              switch (p) {
-                                Purpose.tutorial => t.modeTutorial,
-                                Purpose.game => t.modeGame,
-                                Purpose.plain => t.modePlain,
-                              },
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                    ],
-                    selected: {purpose},
-                    onSelectionChanged: (v) =>
-                        ref.read(purposeProvider.notifier).choose(v.first),
-                  ),
-                ),
-                const SizedBox(height: Space.md),
-                QuickOptions(purpose: purpose),
-                const SizedBox(height: Space.sm),
-                MoreOptions(purpose: purpose),
-                const SizedBox(height: Space.md),
-                Row(
-                  children: [
-                    Expanded(child: Text(t.recentTitle, style: tt.titleMedium)),
-                    TextButton(
-                      onPressed: () =>
-                          ref.read(shellIndexProvider.notifier).go(1),
-                      child: Text(t.seeAll),
-                    ),
-                  ],
-                ),
-                list.when(
-                  data: (items) => items.isEmpty
-                      ? Text(
-                          t.libraryEmptyBody,
-                          style: tt.bodyMedium?.copyWith(
-                            color: c.onSurfaceVariant,
-                          ),
-                        )
-                      : Column(
-                          children: [
-                            for (final e in items.take(1))
-                              MediaTile(
-                                entry: e,
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => PlayerScreen(entry: e),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                  loading: () => const SizedBox.shrink(),
-                  error: (_, _) => const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ),
+    final options = <Widget>[
+      Text(t.appTitle, style: tt.headlineSmall),
+      if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+        const SizedBox(height: Space.sm),
+        Semantics(
+          identifier: 'ios_notice',
+          child: Text(t.iosNoRecording, style: tt.bodyMedium),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            Space.lg,
-            Space.sm,
-            Space.lg,
-            Space.md,
-          ),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              key: const ValueKey('record_start'),
-              style: FilledButton.styleFrom(
-                backgroundColor: c.primary,
-                foregroundColor: c.onPrimary,
-                minimumSize: const Size(double.infinity, 84),
-                textStyle: tt.titleLarge,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const ValueKey('ios_more'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SetupGuideScreen(),
               ),
-              onPressed: onStart,
-              icon: const Icon(Icons.fiber_manual_record),
-              label: Text(t.recordStart),
             ),
+            child: Text(t.iosMore),
           ),
         ),
       ],
+      const SetupBanner(),
+      const SizedBox(height: Space.lg),
+      // One tap changes the purpose; each purpose keeps its own settings (see PurposeNotifier).
+      SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<Purpose>(
+          key: const ValueKey('purpose_selector'),
+          showSelectedIcon: false,
+          segments: [
+            for (final p in Purpose.values)
+              ButtonSegment(
+                value: p,
+                label: Semantics(
+                  identifier: 'purpose_${p.name}',
+                  child: Text(
+                    switch (p) {
+                      Purpose.tutorial => t.modeTutorial,
+                      Purpose.game => t.modeGame,
+                      Purpose.plain => t.modePlain,
+                    },
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+          ],
+          selected: {purpose},
+          onSelectionChanged: (v) =>
+              ref.read(purposeProvider.notifier).choose(v.first),
+        ),
+      ),
+      const SizedBox(height: Space.md),
+      QuickOptions(purpose: purpose),
+      const SizedBox(height: Space.sm),
+      MoreOptions(purpose: purpose),
+    ];
+    final recentTitle = Row(
+      children: [
+        Expanded(child: Text(t.recentTitle, style: tt.titleMedium)),
+        TextButton(
+          onPressed: () =>
+              ref.read(shellIndexProvider.notifier).go(1),
+          child: Text(t.seeAll),
+        ),
+      ],
+    );
+    Widget recent(int count, Widget Function(MediaEntry) tile) => list.when(
+      data: (items) => items.isEmpty
+          ? Text(
+              t.libraryEmptyBody,
+              style: tt.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+            )
+          : Column(children: [for (final e in items.take(count)) tile(e)]),
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+    void open(MediaEntry e) => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PlayerScreen(entry: e)),
+    );
+    final start = SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        key: const ValueKey('record_start'),
+        style: FilledButton.styleFrom(
+          backgroundColor: c.primary,
+          foregroundColor: c.onPrimary,
+          minimumSize: const Size(double.infinity, 84),
+          textStyle: tt.titleLarge,
+        ),
+        onPressed: onStart,
+        icon: const Icon(Icons.fiber_manual_record),
+        label: Text(t.recordStart),
+      ),
+    );
+    const pad = EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, Space.md);
+    const startPad = EdgeInsets.fromLTRB(
+      Space.lg,
+      Space.sm,
+      Space.lg,
+      Space.md,
+    );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        // An unfolded foldable or a tablet: the options on the left, the latest videos and the Start
+        // button on the right, instead of one stretched column.
+        if (box.maxWidth >= 600 && box.maxHeight >= 560) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 58,
+                child: SingleChildScrollView(
+                  padding: pad,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: options,
+                  ),
+                ),
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(
+                flex: 42,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        key: const ValueKey('record_recent_column'),
+                        padding: pad,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            recentTitle,
+                            recent(
+                              5,
+                              (e) => _RecentTile(entry: e, onTap: () => open(e)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(padding: startPad, child: start),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        // The options scroll; the Start button stays pinned at the bottom whatever their length.
+        return Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: pad,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ...options,
+                    const SizedBox(height: Space.md),
+                    recentTitle,
+                    recent(1, (e) => MediaTile(entry: e, onTap: () => open(e))),
+                  ],
+                ),
+              ),
+            ),
+            Padding(padding: startPad, child: start),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A recent video in the narrow right column: its picture, when it was made, how long it is.
+class _RecentTile extends StatelessWidget {
+  const _RecentTile({required this.entry, required this.onTap});
+  final MediaEntry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final c = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.sm),
+        child: Row(
+          children: [
+            VideoThumb(uri: entry.uri),
+            const SizedBox(width: Space.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(formatDate(entry.dateAdded), style: tt.titleSmall),
+                  Text(
+                    '${formatClock(entry.durationMs)} · ${formatBytes(entry.size)}',
+                    style: tt.bodySmall?.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

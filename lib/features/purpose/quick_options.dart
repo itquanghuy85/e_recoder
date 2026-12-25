@@ -405,7 +405,9 @@ class _Bits {
             key: ValueKey(id),
             borderRadius: BorderRadius.circular(Radii.sm),
             onTap: () => on(!value),
-            child: Row(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Checkbox(
@@ -416,6 +418,7 @@ class _Bits {
                 Flexible(child: Text(label, style: _tt.bodyMedium)),
                 const SizedBox(width: Space.sm),
               ],
+            ),
             ),
           ),
         ),

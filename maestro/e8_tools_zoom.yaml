@@ -55,7 +55,9 @@ tags:
 # Automatic zoom exposes level, speed and hold.
 - tapOn:
     id: "tool_auto"
-# The options sit below the checkboxes: drag inside the panel (not the whole screen).
+# The options and sliders are folded under "Tuỳ chỉnh": open it, then drag inside the panel (not the whole screen).
+- tapOn:
+    id: "auto_tuning"
 - swipe:
     start: 50%, 88%
     end: 50%, 52%

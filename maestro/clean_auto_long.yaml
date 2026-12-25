@@ -120,5 +120,5 @@ tags:
           start: 50%, 92%
           end: 50%, 84%
           duration: 500
-- assertVisible: "Nghe 8 lần chạm · 8 dấu.*"
+- assertVisible: "Thấy 8 lần chạm · 8 dấu.*"
 - takeScreenshot: artifacts/clean_long_review

@@ -202,7 +202,7 @@
   "autoZoomOpt": "Zoom into markers",
   "autoNumberOpt": "Number the steps",
   "autoIdleOpt": "Speed up still stretches",
-  "autoRun": "Direct automatically",
+  "autoRun": "Zoom and speed up from the marks",
   "autoRunning": "Analysing the video…",
   "autoDone": "Done: {zooms} zooms, {steps} numbered steps, {idle} sped-up stretches.",
   "@autoDone": {
@@ -591,7 +591,7 @@
   "pauseTitle": "Freeze at each touch",
   "pauseZoomTitle": "Gentle zoom at touches",
   "pauseHint": "The picture freezes for this long at each press (0 = never). Presses closer than 1.5 s share one freeze. Frozen moments are never sped up. The zoom only applies when the place of the press is known.",
-  "autoFromTouches": "Build from touches",
+  "autoFromTouches": "Find taps and add marks",
   "autoFromTouchesRunning": "Looking for touches…",
   "autoTouchesNone": "No touches found in this video.",
   "autoTouchesDone": "{taps} touches, {typing} typing steps.",
@@ -618,7 +618,7 @@
   "autoFindAgain": "Find touches again",
   "editorWaitingMarks": "Placing the automatic marks for your touches… A long video can take about a minute.",
   "autoMarksTitle": "Automatic marks",
-  "autoMarksSummary": "Heard {heard} taps · {marks} marks · {estimated} estimated places",
+  "autoMarksSummary": "Found {heard} taps · {marks} marks · {estimated} to check",
   "@autoMarksSummary": {
     "placeholders": {
       "heard": {
@@ -910,5 +910,22 @@
   "markerRenumber": "Renumber 1, 2, 3",
   "textLookAll": "Use this look for every text",
   "textLookAllDone": "Changed the look of {n} other texts",
-  "@textLookAllDone": {"placeholders": {"n": {"type": "int"}}}
+  "@textLookAllDone": {"placeholders": {"n": {"type": "int"}}},
+  "deleteManyTitle": "Delete {n} videos?",
+  "@deleteManyTitle": {"placeholders": {"n": {"type": "int"}}},
+  "deleteManyBody": "The selected videos will be deleted from this phone and cannot be recovered.",
+  "deleteManyDone": "Deleted {n} videos",
+  "@deleteManyDone": {"placeholders": {"n": {"type": "int"}}},
+  "deleteManyPart": "Deleted {n} videos; {left} could not be deleted.",
+  "@deleteManyPart": {"placeholders": {"n": {"type": "int"}, "left": {"type": "int"}}},
+  "resultShareOriginal": "Share the original",
+  "dontRemind": "Do not remind me again",
+  "markerPrev": "Previous mark",
+  "markerNext": "Next mark",
+  "markerEarlier": "0.1 s earlier",
+  "markerLater": "0.1 s later",
+  "markerToPlayhead": "Move to the playhead",
+  "autoTuning": "Fine-tune",
+  "markerAt": "At {at}",
+  "@markerAt": {"placeholders": {"at": {"type": "String"}}}
 }

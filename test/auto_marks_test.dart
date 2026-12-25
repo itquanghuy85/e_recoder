@@ -299,7 +299,7 @@ void main() {
         localizationsDelegates: AppL10n.localizationsDelegates,
         locale: const Locale('vi'),
         home: Scaffold(
-          body: SingleChildScrollView(child: AutoMarksPanel(c: c)),
+          body: SingleChildScrollView(child: AutoMarksPanel(c: c, initiallyExpanded: true)),
         ),
       ),
     );
@@ -307,8 +307,8 @@ void main() {
     expect(find.text('Dấu tự động'), findsOneWidget);
     // Two marks heard, one standing on a guessed place.
     expect(find.textContaining('2 lần chạm'), findsOneWidget);
-    expect(find.textContaining('1 vị trí ước lượng'), findsOneWidget);
-    expect(find.text('Vị trí ước lượng'), findsOneWidget);
+    expect(find.textContaining('1 dấu cần kiểm tra vị trí'), findsOneWidget);
+    expect(find.text('Cần kiểm tra vị trí'), findsOneWidget);
     expect(find.byType(Switch), findsNWidgets(2));
 
     await tester.tap(find.byType(Switch).last);

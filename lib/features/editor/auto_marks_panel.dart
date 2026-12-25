@@ -10,9 +10,14 @@ import 'editor_tools.dart' show editorSecs;
 /// lets each one be turned off (and back on) with one undoable step, and offers to look for the
 /// real places again or to undo the whole automatic pass.
 class AutoMarksPanel extends StatelessWidget {
-  const AutoMarksPanel({super.key, required this.c});
+  const AutoMarksPanel({
+    super.key,
+    required this.c,
+    this.initiallyExpanded = false,
+  });
 
   final EditorController c;
+  final bool initiallyExpanded;
 
   Future<void> _relocate(BuildContext context) async {
     final t = AppL10n.of(context);
@@ -47,21 +52,26 @@ class AutoMarksPanel extends StatelessWidget {
     return Semantics(
       identifier: 'auto_marks_panel',
       container: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Divider(),
-          Text(t.autoMarksTitle, style: tt.titleSmall),
-          const SizedBox(height: Space.xs),
-          Semantics(
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          // Stays as it was left while one mark after another is looked at.
+          key: const PageStorageKey('auto_marks'),
+          initiallyExpanded: initiallyExpanded,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.zero,
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          title: Text(t.autoMarksTitle, style: tt.titleSmall),
+          subtitle: Semantics(
             identifier: 'auto_marks_summary',
+            container: true,
             liveRegion: true,
             child: Text(
               t.autoMarksSummary(heard, rows.length - parked, estimated),
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ),
-          const SizedBox(height: Space.sm),
+          children: [
           for (final m in rows)
             Semantics(
               identifier: 'auto_mark_${m.id}',
@@ -138,6 +148,7 @@ class AutoMarksPanel extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

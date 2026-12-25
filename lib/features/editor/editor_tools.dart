@@ -421,8 +421,10 @@ class EditorTools extends StatelessWidget {
               ),
             )
           : IconButton(
+              tooltip: t.toolsHide,
               onPressed: onToggleCollapsed,
-              icon: const Icon(Icons.expand_more),
+              // The tool column of a large screen closes to the side, not down.
+              icon: Icon(fill ? Icons.last_page : Icons.expand_more),
             ),
     );
     return collapsed ? Expanded(child: button) : button;
@@ -443,11 +445,7 @@ Widget editorSlider({
   String? id,
 }) {
   final tt = Theme.of(context).textTheme;
-  return Row(
-    children: [
-      SizedBox(width: 92, child: Text(label, style: tt.labelLarge)),
-      Expanded(
-        child: Semantics(
+  final slider = Semantics(
           identifier: id,
           child: Slider(
             value: value.clamp(min, max),
@@ -457,8 +455,27 @@ Widget editorSlider({
             onChanged: onChanged,
             onChangeEnd: (_) => c.flush(),
           ),
+        );
+  // With a large font the words do not fit beside the slider: they get a line of their own.
+  if (MediaQuery.textScalerOf(context).scale(100) > 115) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(label, style: tt.labelLarge)),
+            const SizedBox(width: Space.sm),
+            Text(fmt(value), style: tt.bodySmall),
+          ],
         ),
-      ),
+        slider,
+      ],
+    );
+  }
+  return Row(
+    children: [
+      SizedBox(width: 92, child: Text(label, style: tt.labelLarge)),
+      Expanded(child: slider),
       SizedBox(
         width: 52,
         child: Text(fmt(value), style: tt.bodySmall, textAlign: TextAlign.end),
@@ -1147,6 +1164,8 @@ class _MarkerPanel extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // The automatic marks can be checked here too: their list was only in an Advanced tool.
+          AutoMarksPanel(c: c),
           if (c.project.markers.isNotEmpty) _MarkerBatch(c: c),
           if (c.stepsOutOfOrder) _renumberButton(t),
           Wrap(
@@ -1177,8 +1196,8 @@ class _MarkerPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (c.project.markers.length > 1) _MarkerBatch(c: c),
         inspectorHeader(context, c, t.toolMarker),
+        _whenRow(context, sel),
         Wrap(
           spacing: Space.sm,
           children: [
@@ -1230,6 +1249,7 @@ class _MarkerPanel extends StatelessWidget {
             if (c.stepsOutOfOrder) _renumberButton(t),
           ],
         ),
+        if (c.project.markers.length > 1) _MarkerBatch(c: c),
         editorSlider(
           context: context,
           c: c,
@@ -1256,6 +1276,66 @@ class _MarkerPanel extends StatelessWidget {
 
 /// Shown only when it does something.
 extension on _MarkerPanel {
+  /// When the mark is, small steps either way, "bring it to the playhead", and the marks beside it. Moving
+  /// a mark used to be possible only by dragging its small block on the timeline.
+  Widget _whenRow(BuildContext context, MarkerItem sel) {
+    final t = AppL10n.of(context);
+    final tt = Theme.of(context).textTheme;
+    final before = c.markBeside(sel.id, -1);
+    final after = c.markBeside(sel.id, 1);
+    Widget button(String id, String tip, IconData icon, VoidCallback? on) =>
+        Semantics(
+          identifier: id,
+          child: IconButton(tooltip: tip, onPressed: on, icon: Icon(icon)),
+        );
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        button(
+          'marker_prev',
+          t.markerPrev,
+          Icons.skip_previous,
+          before == null ? null : () => c.focusMark(before.id),
+        ),
+        button(
+          'marker_earlier',
+          t.markerEarlier,
+          Icons.remove,
+          () => c.moveMarkTo(sel.id, sel.takeMs - 100),
+        ),
+        Semantics(
+          identifier: 'marker_time',
+          child: Text(
+            t.markerAt(
+              editorSecs(c.project.sourceToOut(sel.takeMs).toDouble()),
+            ),
+            style: tt.labelLarge,
+          ),
+        ),
+        button(
+          'marker_later',
+          t.markerLater,
+          Icons.add,
+          () => c.moveMarkTo(sel.id, sel.takeMs + 100),
+        ),
+        button(
+          'marker_next',
+          t.markerNext,
+          Icons.skip_next,
+          after == null ? null : () => c.focusMark(after.id),
+        ),
+        Semantics(
+          identifier: 'marker_to_playhead',
+          child: TextButton.icon(
+            onPressed: () => c.moveMarkToPlayhead(sel.id),
+            icon: const Icon(Icons.vertical_align_center),
+            label: Text(t.markerToPlayhead),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _renumberButton(AppL10n t) => Semantics(
     identifier: 'marker_renumber',
     child: OutlinedButton.icon(
@@ -1278,13 +1358,23 @@ class _MarkerBatch extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final picked = c.multiMarkerIds.length;
     final total = c.project.markers.length;
+    // What the marks have in common shows as chosen.
+    T? common<T>(T Function(MarkerSpec) of) {
+      final all = {for (final m in c.batchMarks) of(m.spec)};
+      return all.length == 1 ? all.first : null;
+    }
+
+    final kind = common((s) => s.type);
+    final color = common((s) => s.color);
+    final thickness = common((s) => s.thickness);
     return Semantics(
       identifier: 'marker_batch',
       container: true,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          key: const ValueKey('marker_batch'),
+          // Stays open while one mark after another is looked at.
+          key: const PageStorageKey('marker_batch'),
           tilePadding: EdgeInsets.zero,
           childrenPadding: EdgeInsets.zero,
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -1326,40 +1416,25 @@ class _MarkerBatch extends StatelessWidget {
                   Semantics(
                     identifier: 'batch_kind_${m.name}',
                     button: true,
-                    child: ActionChip(
+                    child: ChoiceChip(
                       avatar: Icon(markerTypeIcon(m), size: 18),
+                      showCheckmark: false,
                       label: Text(markerTypeLabel(t, m)),
-                      onPressed: () => c.restyleMarkers(type: m),
+                      selected: kind == m,
+                      onSelected: (on) {
+                        if (on) c.restyleMarkers(type: m);
+                      },
                     ),
                   ),
               ],
             ),
             const SizedBox(height: Space.sm),
             Text(t.batchColor, style: tt.labelLarge),
-            Wrap(
-              spacing: Space.sm,
-              children: [
-                for (var i = 0; i < MarkerPalette.colors.length; i++)
-                  Semantics(
-                    identifier: 'batch_color_$i',
-                    button: true,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () =>
-                          c.restyleMarkers(color: MarkerPalette.colors[i]),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        margin: const EdgeInsets.symmetric(vertical: Space.xs),
-                        decoration: BoxDecoration(
-                          color: MarkerPalette.colors[i],
-                          shape: BoxShape.circle,
-                          border: Border.all(color: cs.outlineVariant),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            // 48 dp to the finger, with its name for TalkBack.
+            MarkerColorRow(
+              selected: color ?? Colors.transparent,
+              onChanged: (i) =>
+                  c.restyleMarkers(color: MarkerPalette.colors[i]),
             ),
             const SizedBox(height: Space.sm),
             Text(t.batchThickness, style: tt.labelLarge),
@@ -1370,9 +1445,13 @@ class _MarkerBatch extends StatelessWidget {
                   Semantics(
                     identifier: 'batch_thickness_${th.round()}',
                     button: true,
-                    child: ActionChip(
+                    child: ChoiceChip(
+                      showCheckmark: false,
                       label: Text('${th.round()}'),
-                      onPressed: () => c.restyleMarkers(thickness: th),
+                      selected: thickness == th,
+                      onSelected: (on) {
+                        if (on) c.restyleMarkers(thickness: th);
+                      },
                     ),
                   ),
               ],
@@ -1955,6 +2034,11 @@ class _AutoPanel extends StatelessWidget {
             ),
           ),
         ],
+        // Once there are automatic marks, checking them comes first; then building again.
+        if (c.reviewMarks.isNotEmpty) ...[
+          AutoMarksPanel(c: c),
+          if (c.project.markers.isNotEmpty) _MarkerBatch(c: c),
+        ],
         const SizedBox(height: Space.sm),
         Semantics(
           identifier: 'auto_run',
@@ -1970,33 +2054,7 @@ class _AutoPanel extends StatelessWidget {
             label: Text(c.directing ? t.autoRunning : t.autoRun),
           ),
         ),
-        option(
-          'auto_zoom',
-          t.autoZoomOpt,
-          o.zoom,
-          (v) => c.setDirectorOptions(o.copyWith(zoom: v)),
-        ),
-        option(
-          'auto_number',
-          t.autoNumberOpt,
-          o.number,
-          (v) => c.setDirectorOptions(o.copyWith(number: v)),
-        ),
-        option(
-          'auto_idle',
-          t.autoIdleOpt,
-          o.idle,
-          (v) => c.setDirectorOptions(o.copyWith(idle: v)),
-        ),
-        option(
-          'auto_step_label',
-          t.autoStepLabels,
-          o.stepLabel != null,
-          (v) => c.setDirectorOptions(
-            o.copyWith(stepLabel: v ? t.stepLabelPrefix : null),
-          ),
-        ),
-        const Divider(),
+        const SizedBox(height: Space.sm),
         Semantics(
           identifier: 'auto_touches_run',
           child: OutlinedButton.icon(
@@ -2040,8 +2098,44 @@ class _AutoPanel extends StatelessWidget {
               style: tt.bodySmall?.copyWith(color: cs.tertiary),
             ),
           ),
-        // Every mark the pass made, with the ones standing on a guessed place called out.
-        AutoMarksPanel(c: c),
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: Semantics(
+            identifier: 'auto_tuning',
+            container: true,
+            child: ExpansionTile(
+              key: const PageStorageKey('auto_tuning'),
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              title: Text(t.autoTuning, style: tt.titleSmall),
+              children: [
+        option(
+          'auto_zoom',
+          t.autoZoomOpt,
+          o.zoom,
+          (v) => c.setDirectorOptions(o.copyWith(zoom: v)),
+        ),
+        option(
+          'auto_number',
+          t.autoNumberOpt,
+          o.number,
+          (v) => c.setDirectorOptions(o.copyWith(number: v)),
+        ),
+        option(
+          'auto_idle',
+          t.autoIdleOpt,
+          o.idle,
+          (v) => c.setDirectorOptions(o.copyWith(idle: v)),
+        ),
+        option(
+          'auto_step_label',
+          t.autoStepLabels,
+          o.stepLabel != null,
+          (v) => c.setDirectorOptions(
+            o.copyWith(stepLabel: v ? t.stepLabelPrefix : null),
+          ),
+        ),
         editorSlider(
           context: context,
           c: c,
@@ -2141,6 +2235,10 @@ class _AutoPanel extends StatelessWidget {
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

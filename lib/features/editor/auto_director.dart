@@ -216,6 +216,55 @@ abstract final class AutoDirector {
         : q.insertFreezeAt(i + 1, t, ms: len);
   }
 
+  /// The still made for mark [id], pressed at [from], goes with it to [to]; without it the picture would stop
+  /// at one moment and the mark show at another. A still shared with another mark stays where it is.
+  static EditProject moveFreeze(EditProject p, String id, int from, int to) {
+    final i = p.segments.indexWhere(
+      (s) => s.isStill && !s.blank && s.startMs == from,
+    );
+    if (i < 0 || from == to) return p;
+    // A still is made at the first mark of a group: a later one close by without its own shares it.
+    final own = {
+      for (final s in p.segments)
+        if (s.isStill && !s.blank && s.startMs != from) s.startMs,
+    };
+    if (p.markers.any(
+      (m) =>
+          m.id != id &&
+          m.takeMs >= from &&
+          m.takeMs - from < 1500 &&
+          !own.contains(m.takeMs),
+    )) {
+      return p;
+    }
+    final still = p.segments[i];
+    final before = i > 0 ? p.segments[i - 1] : null;
+    final after = i + 1 < p.segments.length ? p.segments[i + 1] : null;
+    bool plain(Segment? s) =>
+        s != null && !s.isStill && !s.blank && !s.reverse && !s.isRamp;
+    if (plain(before) &&
+        plain(after) &&
+        before!.endMs == from &&
+        after!.startMs == from &&
+        before.speed == after.speed &&
+        to - before.startMs >= EditProject.minSegmentMs &&
+        after.endMs - to >= EditProject.minSegmentMs) {
+      return p.copyWith(
+        segments: [...p.segments]
+          ..[i - 1] = before.copyWith(endMs: to)
+          ..[i] = still.copyWith(startMs: to, endMs: to + 1)
+          ..[i + 1] = after.copyWith(startMs: to),
+      );
+    }
+    // Further than the cuts beside it: taken out and put in again at the new place.
+    if (still.transition != null || after?.transition != null) return p;
+    return freezeAt(
+      p.copyWith(segments: [...p.segments]..removeAt(i)),
+      to,
+      still.freezeMs,
+    );
+  }
+
   /// A mark of [type] for a tap at (x, y). Shapes that need a size (circle, box) get one around the
   /// tap that is square on screen; the arrow points at it from the lower right; the pen underlines it.
   static MarkerSpec tapSpec(

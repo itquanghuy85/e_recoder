@@ -267,7 +267,7 @@
   "autoZoomOpt": "Phóng to vào dấu",
   "autoNumberOpt": "Đánh số các bước",
   "autoIdleOpt": "Tua nhanh đoạn đứng yên",
-  "autoRun": "Dựng tự động",
+  "autoRun": "Phóng to và tua nhanh theo dấu đã có",
   "autoRunning": "Đang phân tích video…",
   "autoDone": "Xong: {zooms} phóng to, {steps} bước đánh số, {idle} đoạn tua nhanh.",
   "@autoDone": {
@@ -351,7 +351,7 @@
   "moveRight": "Dịch đoạn sang phải",
   "segmentSpeed": "Tốc độ đoạn này",
   "trimHint": "Chạm đoạn trên dòng thời gian rồi kéo hai đầu để cắt bớt.",
-  "markerAddHint": "Đưa đầu phát tới đúng lúc bạn bấm. Dấu sẽ hiện báo trước 0,5 giây, rồi mới tới lúc bấm.",
+  "markerAddHint": "Đưa vạch tới đúng lúc bạn bấm. Dấu sẽ hiện báo trước 0,5 giây, rồi mới tới lúc bấm.",
   "clipHold": "Dấu hiện",
   "clipLength": "Thời lượng",
   "textAdd": "Thêm chữ",
@@ -728,14 +728,14 @@
   "touchGuideTapsOn": "Hiển thị lần chạm: đã bật",
   "touchGuideTapsOff": "Hiển thị lần chạm: chưa bật",
   "touchGuideRecheck": "Kiểm tra lại",
-  "inputModeTitle": "Xử lý nhập liệu",
+  "inputModeTitle": "Khi gõ phím",
   "inputModeMerge": "Gộp thành một bước “Nhập liệu”",
   "inputModePerKey": "Hiện dấu từng phím (chỉ khi ít phím)",
   "inputModeSkip": "Bỏ qua phần nhập liệu",
   "pauseTitle": "Dừng hình tại mỗi lần chạm",
   "pauseZoomTitle": "Phóng to nhẹ tại chỗ chạm",
   "pauseHint": "Video dừng đúng lúc chạm trong khoảng thời gian này (0 = không dừng). Các lần chạm cách nhau dưới 1,5 giây dùng chung một lần dừng. Đoạn dừng không bị tua nhanh. Phóng to chỉ áp dụng khi biết vị trí chạm.",
-  "autoFromTouches": "Dựng từ lần chạm",
+  "autoFromTouches": "Tìm lần chạm và đặt dấu",
   "autoFromTouchesRunning": "Đang tìm lần chạm…",
   "autoTouchesNone": "Không tìm thấy lần chạm nào trong video.",
   "autoTouchesDone": "{taps} lần chạm, {typing} bước nhập liệu.",
@@ -762,7 +762,7 @@
   "autoFindAgain": "Tìm thao tác lại",
   "editorWaitingMarks": "Đang đặt dấu tự động cho các lần chạm… Video dài có thể mất khoảng một phút.",
   "autoMarksTitle": "Dấu tự động",
-  "autoMarksSummary": "Nghe {heard} lần chạm · {marks} dấu · {estimated} vị trí ước lượng",
+  "autoMarksSummary": "Thấy {heard} lần chạm · {marks} dấu · {estimated} dấu cần kiểm tra vị trí",
   "@autoMarksSummary": {
     "placeholders": {
       "heard": {
@@ -776,7 +776,7 @@
       }
     }
   },
-  "autoMarksEstimated": "Vị trí ước lượng",
+  "autoMarksEstimated": "Cần kiểm tra vị trí",
   "autoMarksTurnOff": "Tắt dấu này",
   "autoMarksRestoreAll": "Bật lại tất cả",
   "autoMarksRemoveEstimated": "Xoá dấu ước lượng",
@@ -1054,5 +1054,22 @@
   "markerRenumber": "Đánh số lại 1, 2, 3",
   "textLookAll": "Dùng kiểu này cho mọi chữ",
   "textLookAllDone": "Đã đổi kiểu {n} chữ khác",
-  "@textLookAllDone": {"placeholders": {"n": {"type": "int"}}}
+  "@textLookAllDone": {"placeholders": {"n": {"type": "int"}}},
+  "deleteManyTitle": "Xoá {n} video?",
+  "@deleteManyTitle": {"placeholders": {"n": {"type": "int"}}},
+  "deleteManyBody": "Các video đã chọn sẽ bị xoá khỏi máy và không khôi phục được.",
+  "deleteManyDone": "Đã xoá {n} video",
+  "@deleteManyDone": {"placeholders": {"n": {"type": "int"}}},
+  "deleteManyPart": "Đã xoá {n} video, {left} video chưa xoá được.",
+  "@deleteManyPart": {"placeholders": {"n": {"type": "int"}, "left": {"type": "int"}}},
+  "resultShareOriginal": "Chia sẻ bản gốc",
+  "dontRemind": "Không nhắc nữa",
+  "markerPrev": "Dấu trước",
+  "markerNext": "Dấu sau",
+  "markerEarlier": "Sớm hơn 0,1 giây",
+  "markerLater": "Muộn hơn 0,1 giây",
+  "markerToPlayhead": "Dời dấu tới vạch",
+  "autoTuning": "Tuỳ chỉnh cách dựng",
+  "markerAt": "Lúc {at}",
+  "@markerAt": {"placeholders": {"at": {"type": "String"}}}
 }
