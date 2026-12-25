@@ -122,7 +122,11 @@ class EditorTools extends StatelessWidget {
     this.advanced = false,
     this.onAdvanced,
     this.onExport,
+    this.fill = false,
   });
+
+  /// Takes all the height it is given (the tool column of a large screen) instead of a fixed share.
+  final bool fill;
 
   /// Advanced mode shows the second row of tools; Basic hides it (and nothing else changes).
   final bool advanced;
@@ -145,7 +149,7 @@ class EditorTools extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
       children: [
         _utilityRow(context),
         if (!collapsed) ...[
@@ -159,56 +163,61 @@ class EditorTools extends StatelessWidget {
               for (final e in advancedTools) _tab(context, e),
             ]),
           const Divider(),
-          // A fifth of the screen for every tool: with a height of its own per tool, the picture and the
-          // timeline jumped at each change of tool or selection (the panel scrolls).
-          SizedBox(
-            height: (MediaQuery.sizeOf(context).height * 0.21).clamp(
-              140.0,
-              210.0,
-            ),
-            width: double.infinity,
-            // A new tool or a new selection opens its panel at the top: the scroll of the previous panel
-            // would otherwise hide the first controls (e.g. the text of a speech bubble).
-            child: ListenableBuilder(
-              listenable: controller,
-              builder: (context, _) => SingleChildScrollView(
-                key: ValueKey('${tool.name}/${controller.selectedId}'),
-                padding: const EdgeInsets.fromLTRB(
-                  Space.lg,
-                  Space.sm,
-                  Space.lg,
-                  Space.sm,
-                ),
-                child: _iosGate(context, tool, switch (tool) {
-                  EditorTool.cut => _CutPanel(c: controller),
-                  EditorTool.speed => _SpeedPanel(c: controller),
-                  EditorTool.transition => _TransitionPanel(c: controller),
-                  EditorTool.audio => _AudioPanel(
-                    c: controller,
-                    onRecordVoice: onRecordVoice,
-                  ),
-                  EditorTool.picture => PicturePanel(
-                    c: controller,
-                    video: video,
-                  ),
-                  EditorTool.overlay => OverlayPanel(c: controller),
-                  EditorTool.marker => _MarkerPanel(
-                    c: controller,
-                    color: newMarkerColor,
-                    thickness: newMarkerThickness,
-                  ),
-                  EditorTool.text => _TextPanel(c: controller),
-                  EditorTool.cover => _CoverPanel(c: controller),
-                  EditorTool.zoom => _ZoomPanel(c: controller),
-                  EditorTool.auto => _AutoPanel(c: controller),
-                }),
+          if (fill)
+            Expanded(child: _panel(context))
+          else
+            // A fifth of the screen for every tool: with a height of its own per tool, the picture and the
+            // timeline jumped at each change of tool or selection (the panel scrolls).
+            SizedBox(
+              height: (MediaQuery.sizeOf(context).height * 0.21).clamp(
+                140.0,
+                210.0,
               ),
+              width: double.infinity,
+              child: _panel(context),
             ),
-          ),
         ],
       ],
     );
   }
+
+  // A new tool or a new selection opens its panel at the top: the scroll of the previous panel
+  // would otherwise hide the first controls (e.g. the text of a speech bubble).
+  Widget _panel(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => SingleChildScrollView(
+      key: ValueKey('${tool.name}/${controller.selectedId}'),
+      padding: const EdgeInsets.fromLTRB(
+        Space.lg,
+        Space.sm,
+        Space.lg,
+        Space.sm,
+      ),
+      child: _iosGate(context, tool, switch (tool) {
+        EditorTool.cut => _CutPanel(c: controller),
+        EditorTool.speed => _SpeedPanel(c: controller),
+        EditorTool.transition => _TransitionPanel(c: controller),
+        EditorTool.audio => _AudioPanel(
+          c: controller,
+          onRecordVoice: onRecordVoice,
+        ),
+        EditorTool.picture => PicturePanel(
+          c: controller,
+          video: video,
+        ),
+        EditorTool.overlay => OverlayPanel(c: controller),
+        EditorTool.marker => _MarkerPanel(
+          c: controller,
+          color: newMarkerColor,
+          thickness: newMarkerThickness,
+        ),
+        EditorTool.text => _TextPanel(c: controller),
+        EditorTool.cover => _CoverPanel(c: controller),
+        EditorTool.zoom => _ZoomPanel(c: controller),
+        EditorTool.auto => _AutoPanel(c: controller),
+      }),
+    ),
+  );
 
   /// On iPhone some tools do nothing (the export does not draw them yet) and some only in part: say so
   /// instead of letting a person make an edit that will not show in the video.

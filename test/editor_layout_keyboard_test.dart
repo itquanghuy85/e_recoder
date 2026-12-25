@@ -15,6 +15,14 @@ void main() {
   test('a short screen and a phone on its side still get their layouts', () {
     expect(editorLayoutFor(const Size(360, 480), 0), EditorLayout.short);
     expect(editorLayoutFor(const Size(800, 380), 0), EditorLayout.side);
-    expect(editorLayoutFor(const Size(1000, 700), 0), EditorLayout.column);
+  });
+
+  test('a tablet or an unfolded foldable gets the large layout, typing or not', () {
+    expect(editorLayoutFor(const Size(1000, 700), 0), EditorLayout.large);
+    // Galaxy Z Fold, inner screen, then with its keyboard up.
+    expect(editorLayoutFor(const Size(752, 720), 0), EditorLayout.large);
+    expect(editorLayoutFor(const Size(752, 400), 320), EditorLayout.large);
+    // Half of a split screen is a phone again.
+    expect(editorLayoutFor(const Size(400, 720), 0), EditorLayout.column);
   });
 }

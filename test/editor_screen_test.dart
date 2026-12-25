@@ -1,6 +1,8 @@
 import 'package:e_screen_recorder/core/native_recorder.dart';
 import 'package:e_screen_recorder/features/editor/editor_screen.dart';
 import 'package:e_screen_recorder/features/editor/editor_stage.dart';
+import 'package:e_screen_recorder/features/editor/editor_timeline.dart';
+import 'package:e_screen_recorder/features/editor/editor_tools.dart';
 import 'package:e_screen_recorder/features/editor/project_store.dart';
 import 'package:e_screen_recorder/features/purpose/result_screen.dart';
 import 'package:flutter/material.dart';
@@ -179,4 +181,43 @@ void main() {
     expect(find.byType(EditorStage), findsOneWidget);
     await close(tester);
   });
+
+  for (final size in const [Size(752, 835), Size(835, 752), Size(1280, 800)]) {
+    testWidgets('a large screen ($size) gives the picture and the tools room', (
+      tester,
+    ) async {
+      await open(tester, size: size);
+      expect(tester.takeException(), isNull);
+      final stage = tester.getRect(find.byType(EditorStage));
+      final tools = tester.getRect(find.byType(EditorTools));
+      final line = tester.getRect(find.byType(EditorTimeline));
+      expect(tools.left, greaterThanOrEqualTo(stage.right));
+      expect(stage.height, greaterThan(size.height * 0.5));
+      expect(tools.height, greaterThan(size.height * 0.5));
+      expect(line.top, greaterThanOrEqualTo(stage.bottom));
+      expect(line.width, size.width);
+
+      // Hidden tools give their width to the picture and can be called back.
+      await tester.tap(find.bySemanticsIdentifier('tools_toggle'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.getRect(find.byType(EditorStage)).width, size.width);
+      await tester.tap(find.bySemanticsIdentifier('tools_toggle'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.getRect(find.byType(EditorStage)), stage);
+
+      // The keyboard: picture and tools stay, the timeline steps aside.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(EditorTimeline), findsNothing);
+      expect(
+        tester.getRect(find.byType(EditorTools)).height,
+        greaterThan(size.height * 0.3),
+      );
+      tester.view.resetViewInsets();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.getRect(find.byType(EditorTimeline)), line);
+      await close(tester);
+    });
+  }
 }

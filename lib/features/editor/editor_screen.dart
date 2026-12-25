@@ -708,7 +708,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   ),
                 ),
               );
-              final controls = <Widget>[
+              final timeline = <Widget>[
                 SwipeZone(
                   onSwipe: _swipe,
                   child: _Transport(
@@ -732,8 +732,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                     onScrubEnd: _scrubEnd,
                   ),
                 ),
-                const Divider(),
-                EditorTools(
+              ];
+              EditorTools tools({bool fill = false}) => EditorTools(
                   key: _toolsKey,
                   controller: c,
                   tool: _tool,
@@ -751,8 +751,46 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   onExport: _openExport,
                   collapsed: _toolsHidden,
                   onToggleCollapsed: () => _setToolsHidden(!_toolsHidden),
-                ),
-              ];
+                  fill: fill,
+                );
+              // A tablet or an unfolded foldable: the picture and a tall tool column side by side, the
+              // timeline under both over the whole width. While typing, the timeline steps aside (it keeps
+              // its zoom) so that the text field and the picture have room.
+              if (layout == EditorLayout.large) {
+                final toolsW = (box.maxWidth * 0.42).clamp(320.0, 440.0);
+                return Column(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: preview),
+                          if (!_toolsHidden)
+                            SizedBox(width: toolsW, child: tools(fill: true)),
+                        ],
+                      ),
+                    ),
+                    Offstage(
+                      offstage: keyboard > 0,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: (box.maxHeight + keyboard) * 0.4,
+                        ),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            children: [
+                              const Divider(),
+                              ...timeline,
+                              if (_toolsHidden) tools(),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              final controls = [...timeline, const Divider(), tools()];
               // A phone on its side: the picture on the left, everything else on the right (scrolling
               // if it must). A short screen standing up (Z Flip cover screen): the picture keeps a
               // share of the height and the rest scrolls below it. Else the usual column.
@@ -805,6 +843,9 @@ enum EditorLayout {
   /// Picture on top, tools below (the usual phone).
   column,
 
+  /// Picture beside a tall tool column, the timeline under both (a tablet, an unfolded foldable).
+  large,
+
   /// Picture on the left, tools on the right (a phone on its side).
   side,
 
@@ -821,6 +862,7 @@ EditorLayout editorLayoutFor(Size box, double keyboard) {
   final h = box.height + keyboard;
   if (box.width > h && h < 600) return EditorLayout.side;
   if (h < 560) return EditorLayout.short;
+  if (box.width >= 600) return EditorLayout.large;
   return EditorLayout.column;
 }
 
