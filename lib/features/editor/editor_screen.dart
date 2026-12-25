@@ -140,7 +140,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         pauseZoom: mk.pauseZoom,
         inputMode: mk.inputMode,
       );
-      c.touchMode = mk.touchSource == TouchSource.dots ? 'dots' : 'changes';
       c.addListener(_onController);
       c.loadWaveform();
       setState(() {

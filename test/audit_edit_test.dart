@@ -4,6 +4,7 @@ import 'package:e_screen_recorder/features/editor/edit_project.dart';
 import 'package:e_screen_recorder/features/editor/editor_controller.dart';
 import 'package:e_screen_recorder/features/editor/editor_tools.dart';
 import 'package:e_screen_recorder/features/editor/project_store.dart';
+import 'package:e_screen_recorder/features/editor/touch_log.dart';
 import 'package:e_screen_recorder/features/marker/marker_spec.dart';
 import 'package:e_screen_recorder/features/marker/marker_timing.dart';
 import 'package:e_screen_recorder/l10n/app_localizations.dart';
@@ -142,6 +143,30 @@ void main() {
       final (next, _) = AutoDirector.withoutMark(p, p.markers.single);
       expect(_stills(next), [5000]);
     });
+  });
+
+  test('the ring of a quick next touch waits until its page is there', () {
+    final p = AutoDirector.fromTouches(_base(), const [
+      TouchEvent(
+        tMs: 5000,
+        kind: TouchKind.tap,
+        x: 0.5,
+        y: 0.5,
+        changeMs: 5440,
+      ),
+      TouchEvent(tMs: 6150, kind: TouchKind.tap, x: 0.1, y: 0.1),
+      TouchEvent(tMs: 12000, kind: TouchKind.tap, x: 0.4, y: 0.4),
+    ], const DirectorOptions(guessUnknown: false));
+    // The page came at 5440 and has settled at 5690; the ring of the next touch would start at 5650.
+    expect(p.markers.map((m) => m.cueHideMs), [0, 40, 0]);
+    expect(p.markers[1].takeMs, 6150);
+    final back = EditProject.decode(p.encode());
+    expect(back.markers[1].cueHideMs, 40);
+    final sent = p.toExportMap(outHeight: 0, bitrate: 1)['markers']! as List;
+    expect((sent[1] as Map)['cueHideMs'], 40);
+    // The zoom does not run ahead over the old page either.
+    final z = AutoDirector.autoZoom(p);
+    expect(z.zooms.every((e) => e.startMs < 5000 || e.startMs >= 5690), isTrue);
   });
 
   group('a pause moved far', () {

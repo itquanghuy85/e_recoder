@@ -1831,7 +1831,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get autoTouchesNoPlace =>
-      'Only the moments were found, not the places: marks at the nearest known spot or the middle of the frame.';
+      'The “Show taps” spot is not visible in this video, so the places are not known. The marks were left as they are. Turn that option on before recording, or add marks by hand.';
 
   @override
   String get autoNoTouchesHeard =>

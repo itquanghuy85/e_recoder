@@ -2249,7 +2249,7 @@ class _AutoPanel extends StatelessWidget {
             identifier: 'auto_touches_result',
             liveRegion: true,
             child: Text(
-              c.lastTouches!.taps + c.lastTouches!.typing == 0
+              c.lastTouches!.taps + c.lastTouches!.typing == 0 && c.project.heardMs.isEmpty
                   ? t.autoTouchesNone
                   : '${t.autoTouchesDone(c.lastTouches!.taps, c.lastTouches!.typing)}'
                         '${c.lastTouches!.placed ? '' : ' ${t.autoTouchesNoPlace}'}',

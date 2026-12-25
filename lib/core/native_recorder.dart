@@ -356,6 +356,7 @@ class NativeRecorder {
     String uri,
     List<int> timesMs, {
     bool missed = false,
+    bool? showTaps,
   }) async {
     if (timesMs.isEmpty) return const [];
     final raw =
@@ -363,6 +364,7 @@ class NativeRecorder {
           'uri': uri,
           'times': timesMs,
           'missed': missed,
+          'showTaps': ?showTaps,
         }) ??
         const [];
     return [for (final m in raw) RawTouch.fromMap(m)];

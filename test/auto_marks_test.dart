@@ -42,9 +42,14 @@ void _twoTouches(FakeRecorder fake) {
   ];
 }
 
-Future<void> _build(EditorController c) => c.directFromTouches(
-  options: const DirectorOptions(pauseMs: 0),
-  stepPrefix: 'Step ',
+/// The marks as an older version of the app made them: a touch whose place was not seen got a guessed one.
+Future<void> _build(EditorController c) async => c.applyForTest(
+  AutoDirector.fromTouches(
+    c.project,
+    TouchClassifier.classify((c.native as FakeRecorder).touches),
+    const DirectorOptions(pauseMs: 0),
+    stepPrefix: 'Step ',
+  ).copyWith(autoHeard: 2),
 );
 
 void main() {
@@ -203,6 +208,7 @@ void main() {
     test('an edit made while the pass runs is kept', () async {
       final (:c, :fake) = _rig();
       _twoTouches(fake);
+      fake.touchPlaces[3000] = (x: 0.3, y: 0.6);
       fake.idleGate = Completer<void>();
       final pass = c.directFromTouches(
         options: const DirectorOptions(pauseMs: 0, idle: true),
@@ -214,7 +220,7 @@ void main() {
       fake.idleGate!.complete();
       await pass;
       expect(c.project.texts.map((t) => t.text), contains('kept'));
-      expect(c.autoMarks.length, 2);
+      expect(c.autoMarks.length, 1);
     });
 
     test('removing the guessed marks keeps the exact ones, and undo brings them back', () async {
@@ -281,9 +287,14 @@ void main() {
       await _build(c);
       c.toggleAutoMark(c.autoMarks.last.id);
       expect(c.parkedAutoMarkCount, 1);
-      await _build(c);
+      fake.touchPlaces[3000] = (x: 0.3, y: 0.6);
+      await c.directFromTouches(
+        options: const DirectorOptions(pauseMs: 0, idle: false),
+        stepPrefix: 'Step ',
+      );
       expect(c.parkedAutoMarkCount, 0);
-      expect(c.autoMarks.length, 2);
+      // Only the touch whose place was seen gets a mark.
+      expect(c.autoMarks.map((m) => m.touchMs), [3000]);
     });
   });
 

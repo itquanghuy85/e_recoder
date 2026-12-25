@@ -3472,7 +3472,7 @@ abstract class AppL10n {
   /// No description provided for @autoTouchesNoPlace.
   ///
   /// In vi, this message translates to:
-  /// **'Chỉ tìm được thời điểm, không biết vị trí: đánh dấu ở chỗ gần nhất hoặc giữa khung hình.'**
+  /// **'Không thấy chấm tròn của “Hiển thị lần chạm” trong video, nên không biết bạn bấm ở đâu. Các dấu giữ nguyên. Hãy bật tuỳ chọn đó trước khi quay, hoặc tự thêm dấu.'**
   String get autoTouchesNoPlace;
 
   /// No description provided for @autoNoTouchesHeard.

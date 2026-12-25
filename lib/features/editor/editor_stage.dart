@@ -1236,6 +1236,8 @@ class _EditorStageState extends State<EditorStage> {
       rel += MarkerTiming.cueMs;
       fadeStart += MarkerTiming.cueMs;
     }
+    // Its page is still coming in: not a hint yet (the exporter does the same).
+    if (t < m.cueStartMs + m.cueHideMs) rel = -1;
     final f = MarkerTiming.frame(rel, fadeStart);
     if (rel < 0 || f.done) return const [];
     final a = spec.anchor;

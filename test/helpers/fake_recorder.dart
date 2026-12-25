@@ -91,6 +91,7 @@ class FakeRecorder implements NativeRecorder {
     String uri,
     List<int> timesMs, {
     bool missed = false,
+    bool? showTaps,
   }) async {
     calls.add('locateTouches:${timesMs.length}');
     if (locateGate != null) await locateGate!.future;

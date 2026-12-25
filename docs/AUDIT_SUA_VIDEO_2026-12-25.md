@@ -40,3 +40,29 @@ Hai chuyên gia đọc code độc lập: một về thao tác, một về độ
 - Nghi vấn: đoạn cực ngắn không chứa khung nào khi xuất.
 
 Không nên làm: tự đổi khung 9:16 bám theo dấu, thêm nhiều hiệu ứng, tự xoá từ đệm.
+
+## Dấu tự động nằm sai chỗ (điều tra và sửa 25–26/12/2026)
+
+Người dùng báo: quay sạch xong, chạm một nơi mà dấu chỉ một nơi khác.
+
+| # | Nguyên nhân | Sửa |
+|---|---|---|
+| A | Nút "Tìm lần chạm và đặt dấu" đoán chỗ: lần chạm không thấy chấm bị đặt giữa màn hình, chồng lên dấu đúng | Chỉ đặt dấu khi thấy chấm; thay dấu tự động cũ (không nhân đôi), giữ kiểu dấu; không thấy chấm nào thì giữ nguyên và báo lý do |
+| B | Vuốt bắt đầu ngay trước khi trang đổi (58 ms) bị coi là chạm | `TouchScan.dotOnNewPage` |
+| C | Vòng báo trước của lần chạm kế tiếp hiện đè lên trang cũ | `MarkerItem.cueHideMs`: chờ trang mới đứng yên 250 ms (xem trước và xuất giống nhau) |
+| D | Ngón tay vuốt ngay từ khung đầu tiên: khung mốc đã có sẵn chấm, app tưởng ngón đã nhấc nên coi là chạm | `TouchScan.beforeDot` lấy khung mốc từ trước khi chạm |
+| E | Video cũ (không lưu thời điểm chạm) phải quét từng hình, hơn 6 phút cho video 66 giây | `TouchScan.dotTouches` đọc một lượt; bỏ lượt dò thanh điều hướng thừa; bỏ cú bấm Dừng và chỗ ngón tay dừng cuối cú vuốt |
+
+Dự án mới lưu thêm `heardMs` (thời điểm chạm đã nghe) và `tapsShown` (lúc quay có bật "Hiển thị lần chạm" không).
+
+**Kiểm chứng**
+
+- `TEST_VERIFIED`: Flutter 635 đạt, Kotlin 175 đạt, analyze sạch. Test cho D hỏng khi bỏ bản sửa, đạt khi có.
+- `RUNTIME_VERIFIED` trên CPH2237 (Android của Oppo):
+  - Quay mới 28 giây bằng `uinput`, 8 chạm (cách nhau 1–1,4 giây) và 3 vuốt. Trước khi sửa D: 9 dấu, dấu 7 là cú vuốt. Bản cuối, bấm nút tìm lại: 8 dấu, 36 giây.
+  - Video cũ `203301` (66 giây): 23 chạm, 23 dấu, bấm hai lần không nhân đôi; 95 giây.
+- Bộ dò chạy trên máy tính với hình của 3 video thật: 8 chạm/3 vuốt, 23/2, 14/5 (video A55 `204448`, cú vuốt 36,18 giây nay là vuốt).
+- `NOT RUN`: bản cuối chưa quay lại từ đầu rồi xuất (đã bấm tìm lại trên video quay sẵn); A55 chỉ cài, chưa thao tác; Galaxy S25 Ultra, Z Fold, xoay/gập máy khi đang quay, chỉ quay một ứng dụng, hai ngón tay, tạm dừng rồi quay tiếp.
+
+**Lưu ý khi thử:** `adb shell input tap/swipe` KHÔNG làm Android vẽ chấm "Hiển thị lần chạm"; phải dùng `uinput` hoặc ngón tay thật.
+Dự án thử của video `203301` trên CPH2237 đã bị lần thử này thay: từ 37 đoạn, 23 phóng to thành 47 đoạn, 18 phóng to (vẫn 23 dấu); video gốc còn nguyên.

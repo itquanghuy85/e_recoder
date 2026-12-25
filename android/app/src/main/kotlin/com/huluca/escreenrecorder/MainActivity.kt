@@ -135,6 +135,7 @@ class MainActivity : FlutterActivity() {
                     this, Uri.parse(call.argument<String>("uri")!!),
                     (call.argument<List<Number>>("times") ?: emptyList()).map { it.toLong() },
                     missed = call.argument<Boolean>("missed") ?: false,
+                    showTaps = call.argument<Boolean>("showTaps"),
                 )
             }
             // Where the user is in "show taps": developer options on, and the option itself on.

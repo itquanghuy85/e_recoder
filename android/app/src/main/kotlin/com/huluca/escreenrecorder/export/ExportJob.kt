@@ -26,7 +26,11 @@ data class SegmentSpec(
 }
 
 /** A marker on the timeline: the cue ring starts at [cueStartMs], the "take" is cueStartMs + 500. */
-data class MarkerClip(val spec: MarkerSpec, val cueStartMs: Long, val holdMs: Long)
+data class MarkerClip(
+    val spec: MarkerSpec, val cueStartMs: Long, val holdMs: Long,
+    /** The first part of the cue that is not drawn: the page this mark belongs to is still coming in. */
+    val cueHideMs: Long = 0,
+)
 
 /** Rectangle (fractions of the frame) for a time range: a block, blur, mosaic or spotlight that may glide to [end]. */
 data class CoverClip(
@@ -260,7 +264,7 @@ data class ExportJob(
                     )
                 },
                 markers = list("markers").map {
-                    MarkerClip(MarkerSpec.fromMap(it["spec"] as Map<*, *>), L(it, "cueStartMs"), L(it, "holdMs"))
+                    MarkerClip(MarkerSpec.fromMap(it["spec"] as Map<*, *>), L(it, "cueStartMs"), L(it, "holdMs"), (it["cueHideMs"] as? Number)?.toLong() ?: 0L)
                 },
                 texts = list("texts").map { parseText(it) },
                 covers = list("covers").map {

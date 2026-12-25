@@ -85,6 +85,7 @@ class MarkerOverlay(
         var fadeStart = MarkerAnim.CUE_MS + clip.holdMs
         if (spec.type == MarkerType.PEN) { t += MarkerAnim.CUE_MS; fadeStart += MarkerAnim.CUE_MS }
         lastT = t
+        if (src < clip.cueStartMs + clip.cueHideMs) return MarkerAnim.frame(-1, fadeStart)
         return MarkerAnim.frame(t, fadeStart)
     }
 

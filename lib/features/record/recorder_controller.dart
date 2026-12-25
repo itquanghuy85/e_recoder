@@ -198,7 +198,19 @@ class RecorderController extends Notifier<RecorderState> {
         ),
       );
       // The editor tells "no touches heard" apart from a project that never listened.
-      if (autoClean) draft = draft.copyWith(autoHeard: heard.length);
+      if (autoClean) {
+        bool? shown;
+        try {
+          shown = (await _native.touchSetup()).showTaps;
+        } catch (_) {
+          // Unknown: looked up again when the places are.
+        }
+        draft = draft.copyWith(
+          autoHeard: heard.length,
+          heardMs: heard,
+          tapsShown: shown,
+        );
+      }
       await ref.read(projectStoreProvider).save(draft);
       // Touches heard while recording: find where they were and build the rest of the edit from
       // them (captions + freezes, and marks + zoom where the place is known), right now, so the

@@ -518,6 +518,7 @@ abstract final class AutoDirector {
           id: 'tp_${i}_${e.tMs}',
           cueStartMs: cue,
           holdMs: tapHoldMs(taps, at, i, cue + MarkerTiming.cueMs, o.markerHoldMs),
+          cueHideMs: cueHideMs(sorted, e, cue),
           source: MarkerItem.autoSource,
           // A guessed place is marked as such, so the review panel can offer to look again.
           estimated: !e.hasPosition,
@@ -692,6 +693,22 @@ abstract final class AutoDirector {
     pauseMs: e.pauseMs,
     changeMs: e.changeMs,
   );
+
+  /// How much of the cue of touch [e] is left out because the page opened by a touch before it is still
+  /// coming in.
+  static int cueHideMs(List<TouchEvent> all, TouchEvent e, int cueStart) {
+    final change = all
+        .where((x) => x.tMs < e.tMs && x.changeMs != null)
+        .lastOrNull
+        ?.changeMs;
+    // The press itself always shows.
+    return change == null || change >= e.tMs
+        ? 0
+        : (change + settleMs - cueStart).clamp(0, MarkerTiming.cueMs);
+  }
+
+  /// A new page slides in for about this long after it is first seen.
+  static const settleMs = 250;
 
   /// How long the mark of `taps[i]` stays after its take ([takeMs]): [holdMs], but never past the
   /// moment the screen changed after the tap (it would sit on the new screen) and never into the next
@@ -918,7 +935,9 @@ abstract final class AutoDirector {
     // cut too short to be seen is dropped, so a quick run of touches is zoomed at its last one.
     final windows = <_Win>[];
     for (final m in marks) {
-      final start = math.max(0, m.cueStartMs - zoomLeadMs);
+      final start = m.cueHideMs > 0
+          ? m.cueStartMs + m.cueHideMs
+          : math.max(0, m.cueStartMs - zoomLeadMs);
       final end = math.min(p.durationMs, m.endMs + o.zoomHoldMs);
       if (end - start < zoomMinMs) continue;
       final a = anchorOf(m.spec);

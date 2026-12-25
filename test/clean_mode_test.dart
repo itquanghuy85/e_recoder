@@ -491,12 +491,15 @@ void main() {
         for (var i = 0; i < 6; i++)
           RawTouch(tMs: 6000 + i * 300, x: 0.1 + i * 0.1, y: 0.8),
       ];
+      for (final t in fake.touches) {
+        fake.touchPlaces[t.tMs] = (x: t.x!, y: t.y!);
+      }
       final c = make(fake);
       await c.directFromTouches(
         options: c.directorOptions,
         stepPrefix: 'Step ',
       );
-      expect(fake.calls, contains('scanTouches:changes'));
+      expect(fake.calls, contains('scanTouches:dots'));
       expect(c.lastTouches, (taps: 1, typing: 1, placed: true));
       expect(c.project.markers.length, 1);
       expect(c.project.segments.where((s) => s.isStill).length, 3);
@@ -505,38 +508,65 @@ void main() {
       expect(c.project.segments.length, 1);
     });
 
-    test('dots that find nothing fall back to the screen changes', () async {
+    // The user's report of 25/12: "I touch in one place and the mark points at another". This button put
+    // every touch whose place was not seen in the middle of the picture, on top of the right marks.
+    test('no place seen: no mark in the middle, nothing changes', () async {
       final fake = FakeRecorder();
       addTearDown(fake.controller.close);
-      final c = make(fake)..touchMode = 'dots';
-      fake.touches = [];
+      fake.touches = const [RawTouch(tMs: 4000), RawTouch(tMs: 12000)];
+      final c = make(fake);
+      final before = c.project;
+      await c.directFromTouches(
+        options: c.directorOptions.copyWith(pauseZoom: 1.5),
+        stepPrefix: 'Step ',
+      );
+      expect(c.lastTouches, (taps: 2, typing: 0, placed: false));
+      expect(identical(c.project, before), isTrue);
+      expect(c.canUndo, isFalse);
+    });
+
+    test('a place only guessed is not a place seen', () async {
+      final fake = FakeRecorder();
+      addTearDown(fake.controller.close);
+      fake.touches = const [RawTouch(tMs: 4000), RawTouch(tMs: 12000)];
+      fake.touchPlaces[4000] = (x: 0.2, y: 0.3);
+      fake.touchPlaces[12000] = (x: 0.8, y: 0.9);
+      fake.guessedPlaces.add(12000);
+      final c = make(fake);
       await c.directFromTouches(
         options: c.directorOptions,
         stepPrefix: 'Step ',
       );
-      expect(fake.calls, ['scanTouches:dots', 'scanTouches:changes']);
-      expect(c.lastTouches!.taps, 0);
-      expect(c.project.segments.length, 1);
+      expect(c.project.markers.map((m) => m.touchMs), [4000]);
+      expect(c.project.markers.single.spec.x0, closeTo(0.2, 1e-9));
     });
 
-    test(
-      'moments without places still get marks, plus freezes',
-      () async {
-        final fake = FakeRecorder();
-        addTearDown(fake.controller.close);
-        fake.touches = const [RawTouch(tMs: 4000), RawTouch(tMs: 12000)];
-        final c = make(fake);
-        await c.directFromTouches(
-          options: c.directorOptions.copyWith(pauseZoom: 1.5),
-          stepPrefix: 'Step ',
-        );
-        expect(c.lastTouches!.placed, isFalse);
-        expect(c.project.markers.length, 2);
-        expect(c.project.markers.every((m) => m.spec.x0 == 0.5), isTrue);
-        expect(c.project.zooms, isEmpty);
-        expect(c.project.texts, isEmpty);
-        expect(c.project.segments.where((s) => s.isStill).length, 2);
-      },
-    );
+    test('pressed twice: the marks are replaced, not doubled, and keep their look', () async {
+      final fake = FakeRecorder();
+      addTearDown(fake.controller.close);
+      final c = make(fake);
+      c.applyForTest(
+        c.project.copyWith(heardMs: [4000, 12000], tapsShown: true),
+      );
+      fake.touchPlaces[4000] = (x: 0.2, y: 0.3);
+      fake.touchPlaces[12000] = (x: 0.8, y: 0.9);
+      Future<void> press() => c.directFromTouches(
+        options: c.directorOptions,
+        stepPrefix: 'Step ',
+      );
+      await press();
+      // The times heard while recording are used, not a new search.
+      expect(fake.calls.where((e) => e.startsWith('scanTouches')), isEmpty);
+      c.restyleMarkers(type: MarkerType.star);
+      final once = c.project;
+      await press();
+      expect(c.project.markers.length, 2);
+      expect(c.project.markers.map((m) => m.spec.type).toSet(), {
+        MarkerType.star,
+      });
+      expect(c.project.outDurationMs, once.outDurationMs);
+      c.undo();
+      expect(c.project.markers.length, 2);
+    });
   });
 }

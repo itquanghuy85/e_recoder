@@ -121,7 +121,47 @@ object TouchScan {
         return out
     }
 
+    /**
+     * The touches seen as dots of "show taps" over the whole recording, for a video whose touches were not heard.
+     * One forward pass over every frame: the frame-by-frame reader needed 3 minutes for 66 s of video, and
+     * at 8 pictures a second it could miss a short tap.
+     */
+    internal fun dotTouches(dec: WindowSource, endMs: Long): List<Touch> {
+        val patches = ArrayList<Triple<Long, Double, Double>>()
+        val held = ArrayDeque<LumaDecoder.Frame>()
+        fun look() {
+            val p = held.removeFirst()
+            val f = held.first()
+            if (p.w != f.w || p.h != f.h) return
+            val later = held.drop(1).filter { it.w == f.w && it.h == f.h && it.ms <= f.ms + LATER_MS }.map { it.luma }
+            val dot = TouchDot.find(p.luma, f.luma, f.w, f.h, later) ?: return
+            if (dot[1] <= BAR_TOP) return
+            // The dot left another place in the same step: a finger already down moved on (the end of a swipe).
+            val left = TouchDot.find(f.luma, p.luma, f.w, f.h)
+            if (left != null && hypot((left[0] - dot[0]) * f.w, (left[1] - dot[1]) * f.h) > 2) return
+            patches.add(Triple(f.ms, dot[0], dot[1]))
+        }
+        dec.strip(0, endMs, 0.0) { f ->
+            if (held.isNotEmpty() && f.ms <= held.last().ms) return@strip
+            held.addLast(f)
+            while (held.size > 2 && f.ms > held[1].ms + LATER_MS) look()
+        }
+        while (held.size > 1) look()
+        // The press that stopped the recording is not a step of what is shown.
+        return chain(patches).filter { it.tMs < endMs - STOP_MS }
+    }
+
+    private const val LATER_MS = 70L
+    private const val STOP_MS = 800L
+
     fun scan(ctx: Context, uri: Uri, durationMs: Long, mode: String): List<Map<String, Any?>> {
+        if (mode == "dots") {
+            try {
+                return LumaDecoder(ctx, uri).use { dec -> dotTouches(dec, durationMs).map { it.toMap() } }
+            } catch (e: Exception) {
+                android.util.Log.w("TouchScan", "fast scan failed, frame by frame", e)
+            }
+        }
         val mmr = MediaMetadataRetriever()
         val patches = ArrayList<Triple<Long, Double, Double>>()
         val fractions = ArrayList<Double>()
@@ -170,10 +210,11 @@ object TouchScan {
      * screen really changed after it. Decodes each touch's window once ([LumaDecoder]); falls back to
      * the frame-by-frame reader when the phone's decoder cannot hand out its pictures.
      */
-    fun locate(ctx: Context, uri: Uri, timesMs: List<Long>, missed: Boolean = false): List<Map<String, Any?>> {
+    fun locate(ctx: Context, uri: Uri, timesMs: List<Long>, missed: Boolean = false, showTaps: Boolean? = null): List<Map<String, Any?>> {
         if (timesMs.isEmpty()) return emptyList()
         return try {
-            val dots = try {
+            // [showTaps]: how it was when the video was made, if that is known; the switch may have moved since.
+            val dots = showTaps ?: try {
                 android.provider.Settings.System.getInt(ctx.contentResolver, "show_touches", 0) == 1
             } catch (_: Exception) {
                 false
@@ -271,8 +312,10 @@ object TouchScan {
                     dotMs = f.ms
                     // Up to the next touch only: another finger's dot is not this one having moved.
                     val end = minOf(f.ms + FOLLOW_MS, if (next == Long.MAX_VALUE) next else next - 60)
-                    val after = untilLifted(p, dot, frames.filter { it.ms > f.ms && it.ms <= end })
-                    travelled = dotTravelled(p, f, dot, after) || paleDotTravelled(p, dot, after)
+                    val clean = beforeDot(frames, p, f, dot)
+                    val after = untilLifted(clean, dot, frames.filter { it.ms > f.ms && it.ms <= end })
+                    travelled = dotTravelled(clean, f, dot, after) || paleDotTravelled(clean, dot, after) ||
+                        dotOnNewPage(clean, dot, frames.filter { it.ms > f.ms && it.ms <= minOf(f.ms + NEW_PAGE_MS, if (next == Long.MAX_VALUE) next else next - 60) }, f.ms + FOLLOW_MS)
                     break
                 }
             }
@@ -346,6 +389,21 @@ object TouchScan {
         }
         return moving >= 2
     }
+
+    /**
+     * The picture to compare with: [p], the frame before the dot was seen in [f] at [dot], unless the dot is already
+     * in it. A finger that moves at once is passed over in its first frame (its dot is not there in the next), and
+     * with a dot in both pictures the swipe looked like a finger that lifted at once: it was marked as a tap.
+     */
+    private fun beforeDot(frames: List<LumaDecoder.Frame>, p: LumaDecoder.Frame, f: LumaDecoder.Frame, dot: DoubleArray): LumaDecoder.Frame {
+        val early = frames.lastOrNull { it.ms <= f.ms - CLEAN_MS && it.w == f.w && it.h == f.h } ?: return p
+        if (changedBlocks(early.luma, p.luma, f.w, f.h) >= PAGE_CHANGE) return p
+        val had = TouchDot.find(early.luma, p.luma, f.w, f.h) ?: return p
+        return if (hypot((had[0] - dot[0]) * f.w, (had[1] - dot[1]) * f.h) < NEAR_PX) early else p
+    }
+
+    private const val CLEAN_MS = 80L
+    private const val NEAR_PX = 12.0
 
     /**
      * Whether the finger's dot, first seen in [first] at [dot], moved away in the frames [after] it. [base] is the
@@ -460,6 +518,35 @@ object TouchScan {
         }
         return false
     }
+
+    /**
+     * The same question when the page changed under the finger at once: nothing can be compared with [base] any
+     * more, so the dot is looked for as what stands out against the picture a few frames LATER, when it has gone
+     * on. Twice, on one way out, the second no nearer than the first. Seen on an A55: a swipe that landed 58 ms
+     * before a new page came in was marked as a press in front of it.
+     */
+    internal fun dotOnNewPage(base: LumaDecoder.Frame, dot: DoubleArray, after: List<LumaDecoder.Frame>, untilMs: Long): Boolean {
+        val w = base.w
+        val h = base.h
+        val same = after.filter { it.w == w && it.h == h }
+        var first: DoubleArray? = null
+        for ((i, f) in same.withIndex()) {
+            if (f.ms > untilMs) break
+            if (changedBlocks(base.luma, f.luma, w, h) < SCREEN_CHANGE) continue
+            val now = same.subList(minOf(i + 2, same.size), minOf(i + 7, same.size))
+                .firstNotNullOfOrNull { TouchDot.find(it.luma, f.luma, w, h) } ?: continue
+            val dx = (now[0] - dot[0]) * w
+            val dy = (now[1] - dot[1]) * h
+            val far = hypot(dx, dy)
+            if (far < MOVE_PX) continue
+            val one = first
+            if (one != null && far >= hypot(one[0], one[1]) - 1 && sameWay(dx, dy, one[0], one[1])) return true
+            if (one == null) first = doubleArrayOf(dx, dy)
+        }
+        return false
+    }
+
+    private const val NEW_PAGE_MS = 1500L
 
     /** Whether two moves point the same way, give or take 30 degrees. */
     private fun sameWay(ax: Double, ay: Double, bx: Double, by: Double): Boolean =

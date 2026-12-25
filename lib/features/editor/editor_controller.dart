@@ -202,15 +202,13 @@ class EditorController extends ChangeNotifier {
     }
   }
 
-  /// "dots" looks for Android's show-taps spots in the video; anything else only finds when the screen changed.
-  String touchMode = 'changes';
-
   /// What the last "build from touches" found: touches, typing steps, and whether their places were known.
   ({int taps, int typing, bool placed})? lastTouches;
 
-  /// Finds the touches in the video, sorts out typing, and draws marks, captions and freezes from them as
-  /// one undoable step. A touch whose place cannot be found still gets a mark at the nearest known spot
-  /// (or the middle of the frame), so a heard tap never disappears from the edit.
+  /// Looks for the places of the touches again and draws marks, captions and freezes from them, as one
+  /// undoable step, in place of the automatic marks that are there. Only a place that was SEEN (the spot of
+  /// "show taps") gets a mark: this used to put every touch in the middle of the picture, on top of the right
+  /// marks. When no place is seen nothing changes, and [lastTouches] says so.
   Future<void> directFromTouches({
     required DirectorOptions options,
     required String stepPrefix,
@@ -220,20 +218,31 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
     try {
       final src = _project;
-      var raw = await native.scanTouches(
-        src.sourceUri,
-        src.durationMs,
-        mode: touchMode,
-      );
-      if (raw.isEmpty && touchMode == 'dots') {
-        raw = await native.scanTouches(
-          src.sourceUri,
-          src.durationMs,
-          mode: 'changes',
-        );
-      }
+      final times = src.heardMs.isNotEmpty
+          ? src.heardMs
+          : [
+              for (final t in await native.scanTouches(
+                src.sourceUri,
+                src.durationMs,
+                mode: 'dots',
+              ))
+                t.tMs,
+            ];
       if (_disposed) return;
-      final events = TouchClassifier.classify(raw);
+      final found = times.isEmpty
+          ? const <RawTouch>[]
+          : await native.locateTouches(
+              src.sourceUri,
+              times,
+              // A scan for dots looked at the navigation bar too; no need to go through the video again.
+              missed: src.heardMs.isNotEmpty,
+              // Times that came from the dots themselves: the dots are there, whatever the switch says now.
+              showTaps: src.heardMs.isEmpty ? true : src.tapsShown,
+            );
+      if (_disposed) return;
+      final events = TouchClassifier.classify([
+        for (final p in found) p.exact ? p : p.withoutPlace(),
+      ]);
       lastTouches = (
         taps: events.where((e) => e.kind == TouchKind.tap).length,
         typing: events
@@ -243,7 +252,7 @@ class EditorController extends ChangeNotifier {
             .length,
         placed: events.any((e) => e.hasPosition),
       );
-      if (events.isEmpty) return;
+      if (!lastTouches!.placed) return;
       // The project is taken only after the last wait: an edit made while the still stretches were
       // being found (seconds on a long video) was overwritten (audit 22/12 Flutter #7).
       final idle = options.idle
@@ -252,12 +261,37 @@ class EditorController extends ChangeNotifier {
       if (_disposed) return;
       var base = _project;
       if (idle != null) base = AutoDirector.speedUpIdle(base, idle);
+      final old = autoMarks;
+      final zoomed = base.zooms.length;
+      for (final m in old) {
+        base = AutoDirector.withoutMark(base, m).$1;
+      }
+      final rezoom = base.zooms.length < zoomed;
+      base = base.copyWith(
+        texts: [
+          for (final t in base.texts)
+            if (!t.id.startsWith('typ_') && !t.id.startsWith('typd_')) t,
+        ],
+      );
+      // The new marks look like the ones they replace.
+      final like = old.firstOrNull;
+      final o = options.copyWith(
+        guessUnknown: false,
+        markerType: like?.spec.type,
+        markerColor: like?.spec.color,
+        markerThickness: like?.spec.thickness,
+        markerScale: like?.spec.scale,
+      );
+      var next = AutoDirector.fromTouches(
+        base,
+        events,
+        o,
+        stepPrefix: stepPrefix,
+      );
+      if (rezoom) next = AutoDirector.autoZoom(next, o);
       // A new pass replaces the old marks, so marks parked by the review panel are obsolete.
       _turnedOff.clear();
-      _apply(
-        AutoDirector.fromTouches(base, events, options, stepPrefix: stepPrefix),
-        action: EditAction.findTouches,
-      );
+      _apply(next, action: EditAction.findTouches);
     } finally {
       directing = false;
       if (!_disposed) notifyListeners();
@@ -428,7 +462,7 @@ class EditorController extends ChangeNotifier {
     if (low.isEmpty) return 0;
     final places = await native.locateTouches(_project.sourceUri, [
       for (final m in low) m.touchMs!,
-    ]);
+    ], showTaps: _project.tapsShown);
     if (_disposed) return 0;
     var p = _project;
     var found = 0;
@@ -437,7 +471,8 @@ class EditorController extends ChangeNotifier {
       final m = p.markers.where((e) => e.id == was.id).firstOrNull;
       if (m == null) continue;
       final place = places
-          .where((r) => r.tMs == m.touchMs && r.hasPosition)
+          // Guessed again is not found.
+          .where((r) => r.tMs == m.touchMs && r.hasPosition && r.exact)
           .firstOrNull;
       if (place == null) continue;
       final spec = AutoDirector.tapSpec(
@@ -791,6 +826,10 @@ class EditorController extends ChangeNotifier {
     _scheduleSave();
     notifyListeners();
   }
+
+  /// Puts an edit made elsewhere in as one undoable step (tests: a project of an older version).
+  @visibleForTesting
+  void applyForTest(EditProject next) => _apply(next);
 
   void undo() {
     if (_undo.isEmpty) return;

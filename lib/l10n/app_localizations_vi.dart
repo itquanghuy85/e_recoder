@@ -1828,7 +1828,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get autoTouchesNoPlace =>
-      'Chỉ tìm được thời điểm, không biết vị trí: đánh dấu ở chỗ gần nhất hoặc giữa khung hình.';
+      'Không thấy chấm tròn của “Hiển thị lần chạm” trong video, nên không biết bạn bấm ở đâu. Các dấu giữ nguyên. Hãy bật tuỳ chọn đó trước khi quay, hoặc tự thêm dấu.';
 
   @override
   String get autoNoTouchesHeard =>

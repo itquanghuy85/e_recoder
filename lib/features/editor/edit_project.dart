@@ -40,6 +40,7 @@ class MarkerItem {
     this.source,
     this.estimated = false,
     this.touchMs,
+    this.cueHideMs = 0,
   });
 
   /// Id of the find-touches pass; used to list its marks for review.
@@ -53,6 +54,10 @@ class MarkerItem {
   final bool estimated;
   final int? touchMs;
 
+  /// The first part of the cue that is not drawn. After a quick tap the ring of the next one showed over the
+  /// page just tapped, and seemed to point at the wrong place: it waits until its own page is there.
+  final int cueHideMs;
+
   bool get isAuto => source == autoSource;
 
   int get takeMs => cueStartMs + MarkerTiming.cueMs;
@@ -65,6 +70,7 @@ class MarkerItem {
     String? source,
     bool? estimated,
     int? touchMs,
+    int? cueHideMs,
   }) => MarkerItem(
     id: id,
     spec: spec ?? this.spec,
@@ -73,6 +79,7 @@ class MarkerItem {
     source: source ?? this.source,
     estimated: estimated ?? this.estimated,
     touchMs: touchMs ?? this.touchMs,
+    cueHideMs: cueHideMs ?? this.cueHideMs,
   );
 
   /// Old projects have none of the new keys: written only when set, so they stay small.
@@ -84,6 +91,7 @@ class MarkerItem {
     'source': ?source,
     if (estimated) 'estimated': true,
     'touchMs': ?touchMs,
+    if (cueHideMs > 0) 'cueHideMs': cueHideMs,
   };
   factory MarkerItem.fromJson(Map<String, dynamic> j) => MarkerItem(
     id: j['id'] as String,
@@ -93,6 +101,7 @@ class MarkerItem {
     source: j['source'] as String?,
     estimated: j['estimated'] as bool? ?? false,
     touchMs: (j['touchMs'] as num?)?.toInt(),
+    cueHideMs: (j['cueHideMs'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -628,6 +637,8 @@ class EditProject {
     this.look = PictureLook.identity,
     this.muteFast = true,
     this.autoHeard,
+    this.heardMs = const [],
+    this.tapsShown,
   });
 
   final String id;
@@ -659,6 +670,11 @@ class EditProject {
   /// on Stop). Null when no such pass ran (older projects, dot mode, manual marks): the editor uses it
   /// to say "no touches were heard" instead of opening a silently empty draft. UI only, not exported.
   final int? autoHeard;
+
+  /// When those touches were (source time), and whether the phone drew its "show taps" spot then: enough to
+  /// look for their places again.
+  final List<int> heardMs;
+  final bool? tapsShown;
 
   /// The volume a segment really has, with [muteFast] applied.
   double effectiveVolume(Segment s) =>
@@ -701,6 +717,8 @@ class EditProject {
     bool? muteFast,
     int? sourceFps,
     int? autoHeard,
+    List<int>? heardMs,
+    bool? tapsShown,
   }) => EditProject(
     id: id,
     sourceUri: sourceUri,
@@ -721,6 +739,8 @@ class EditProject {
     look: look ?? this.look,
     muteFast: muteFast ?? this.muteFast,
     autoHeard: autoHeard ?? this.autoHeard,
+    heardMs: heardMs ?? this.heardMs,
+    tapsShown: tapsShown ?? this.tapsShown,
   );
 
   // ---- timeline mapping -----------------------------------------------------------------------
@@ -1210,6 +1230,8 @@ class EditProject {
     'look': look.toJson(),
     'muteFast': muteFast,
     if (autoHeard != null) 'autoHeard': autoHeard,
+    if (heardMs.isNotEmpty) 'heardMs': heardMs,
+    if (tapsShown != null) 'tapsShown': tapsShown,
   });
 
   factory EditProject.decode(String s) {
@@ -1244,6 +1266,10 @@ class EditProject {
       look: PictureLook.fromJson(j['look'] as Map<String, dynamic>?),
       muteFast: j['muteFast'] as bool? ?? true,
       autoHeard: (j['autoHeard'] as num?)?.toInt(),
+      heardMs: [
+        for (final t in (j['heardMs'] as List?) ?? const []) (t as num).toInt(),
+      ],
+      tapsShown: j['tapsShown'] as bool?,
     );
   }
 
@@ -1309,6 +1335,7 @@ class EditProject {
               'spec': m.spec.toMap(),
               'cueStartMs': m.cueStartMs,
               'holdMs': m.holdMs,
+              if (m.cueHideMs > 0) 'cueHideMs': m.cueHideMs,
             },
           )
           .toList(),
