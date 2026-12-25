@@ -86,5 +86,5 @@ Video người dùng báo lỗi: `ESR_20261225_223112` (Z Fold8 Ultra, app Quả
 
 - `TEST_VERIFIED` trên hình thật: video lỗi từ 3 dấu sai còn 0; 6 video khác giữ đủ 98 lần chạm và 22 cú vuốt.
 - `RUNTIME_VERIFIED` (Z Fold, bản mới): quay một ứng dụng, chuyển tab trong Quản Lý Shop (7 lần chạm, 3 lần quay lại): nghe 10, đặt 0 dấu, không còn dấu sai.
-- `NOT RUN`: cùng kịch bản với toàn màn hình (Z Fold rút cáp giữa chừng); câu báo mới chưa xem trên máy; chưa chạy lại video A55 với luật mới.
-- Cần dọn khi cắm lại Z Fold: `ESR_20261226_011147.mp4`, `/data/local/tmp/esr_run.json`, `/data/local/tmp/esr_g.sh`.
+- `RUNTIME_VERIFIED` (Z Fold màn ngoài, bản dò mới): cùng kịch bản, quay toàn màn hình: nghe 10, đặt 7 dấu. Xem hình video đã xuất: 7/7 dấu đúng tab (Thêm, Bán hàng, Thêm, Sửa chữa, Kho, Thêm, Trang chủ); 3 lần quay lại không có dấu.
+- `NOT RUN`: câu báo mới chưa xem trên máy; chưa chạy lại video A55 với luật mới; màn trong của Z Fold.
