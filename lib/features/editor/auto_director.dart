@@ -517,7 +517,7 @@ abstract final class AutoDirector {
         MarkerItem(
           id: 'tp_${i}_${e.tMs}',
           cueStartMs: cue,
-          holdMs: tapHoldMs(taps, at, i, cue + MarkerTiming.cueMs, o.markerHoldMs),
+          holdMs: tapHoldMs(taps, at, i, cue + MarkerTiming.cueMs, o.markerHoldMs, all: sorted),
           cueHideMs: cueHideMs(sorted, e, cue),
           source: MarkerItem.autoSource,
           // A guessed place is marked as such, so the review panel can offer to look again.
@@ -718,14 +718,23 @@ abstract final class AutoDirector {
     List<int> at,
     int i,
     int takeMs,
-    int holdMs,
-  ) {
+    int holdMs, {
+    List<TouchEvent> all = const [],
+  }) {
     var fadeAt = takeMs + holdMs;
     final change = taps[i].changeMs;
     if (change != null) fadeAt = math.min(fadeAt, change - screenLeadMs);
     if (i + 1 < taps.length) {
       final nextCue = math.max(0, at[i + 1] - MarkerTiming.cueMs);
       fadeAt = math.min(fadeAt, nextCue - MarkerTiming.fadeMs);
+    }
+    // The next touch may have no mark (its place was not seen, or it is a swipe). The old mark must be gone by
+    // then all the same: left on, it says "pressed here" while the finger presses somewhere else.
+    final next = all
+        .where((e) => e.tMs > taps[i].tMs && e.kind != TouchKind.noise)
+        .firstOrNull;
+    if (next != null) {
+      fadeAt = math.min(fadeAt, next.tMs - MarkerTiming.fadeMs);
     }
     return math.max(0, fadeAt - takeMs);
   }

@@ -145,6 +145,30 @@ void main() {
     });
   });
 
+  // The user's report of 26/12: in the bottom bar "I press More and the mark is on Home".
+  test('a mark is gone when the next touch comes, also one without a place', () {
+    MarkerItem home(TouchEvent next) => AutoDirector.fromTouches(
+      _base(),
+      [
+        const TouchEvent(tMs: 5000, kind: TouchKind.tap, x: 0.1, y: 0.92),
+        next,
+      ],
+      const DirectorOptions(guessUnknown: false, markerHoldMs: 2500),
+    ).markers.single;
+    for (final next in const [
+      TouchEvent(tMs: 6400, kind: TouchKind.tap),
+      TouchEvent(tMs: 6400, kind: TouchKind.swipe, x: 0.5, y: 0.5),
+    ]) {
+      expect(home(next).takeMs, 5000);
+      expect(home(next).endMs, lessThanOrEqualTo(6400));
+    }
+    // A bounce of the same press does not cut the mark short.
+    expect(
+      home(const TouchEvent(tMs: 5100, kind: TouchKind.noise)).endMs,
+      greaterThan(7000),
+    );
+  });
+
   test('the ring of a quick next touch waits until its page is there', () {
     final p = AutoDirector.fromTouches(_base(), const [
       TouchEvent(

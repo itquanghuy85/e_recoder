@@ -66,3 +66,11 @@ Dự án mới lưu thêm `heardMs` (thời điểm chạm đã nghe) và `tapsS
 
 **Lưu ý khi thử:** `adb shell input tap/swipe` KHÔNG làm Android vẽ chấm "Hiển thị lần chạm"; phải dùng `uinput` hoặc ngón tay thật.
 Dự án thử của video `203301` trên CPH2237 đã bị lần thử này thay: từ 37 đoạn, 23 phóng to thành 47 đoạn, 18 phóng to (vẫn 23 dấu); video gốc còn nguyên.
+
+### Bổ sung 26/12: "bấm Thêm mà dấu ở tab Home" (thanh dưới app Quản Lý Shop)
+
+- **Lỗi tìm thấy (F):** dấu chỉ nhường chỗ cho lần chạm kế tiếp nếu lần đó CÓ dấu. Khi lần sau không thấy chấm hoặc là cú vuốt, dấu cũ còn đứng tới 2,5 giây, đè lên lúc ngón tay bấm chỗ khác. Sửa: `AutoDirector.tapHoldMs(all:)` tắt dấu cũ trước mọi lần chạm kế tiếp.
+- `TEST_VERIFIED`: test mới hỏng khi chưa sửa (dấu tới 7800 ms, lần chạm kế 6400 ms), đạt khi đã sửa. Flutter 636 đạt.
+- **Đã loại trừ trên hình thật:** 9 bản quay A55 và 1 bản đổi tab liên tục trên CPH2237 (11/11 lần đổi tab đúng); bỏ bớt 40–260 ms khung ngay sau lần chạm trên 6 video thì bộ dò bỏ dấu, không nhầm sang tab khác.
+- **Chưa tái hiện được** đúng video người dùng gặp: chưa biết video nào, máy nào. Các bản quay hiện có trên hai máy Oppo không có tab "Thêm".
+- `RUNTIME_VERIFIED` (CPH2237, bản cuối, trong Cài đặt): 2 lần chạm nghe được, 1 thấy chấm; dấu của lần đầu tắt sớm, không đứng lại đủ 2,5 giây. Chưa đo chính xác thời điểm tắt so với lần chạm thứ hai; chưa thử trong app Quản Lý Shop.
