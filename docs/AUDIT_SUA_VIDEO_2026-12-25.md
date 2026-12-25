@@ -74,3 +74,17 @@ Dự án thử của video `203301` trên CPH2237 đã bị lần thử này tha
 - **Đã loại trừ trên hình thật:** 9 bản quay A55 và 1 bản đổi tab liên tục trên CPH2237 (11/11 lần đổi tab đúng); bỏ bớt 40–260 ms khung ngay sau lần chạm trên 6 video thì bộ dò bỏ dấu, không nhầm sang tab khác.
 - **Chưa tái hiện được** đúng video người dùng gặp: chưa biết video nào, máy nào. Các bản quay hiện có trên hai máy Oppo không có tab "Thêm".
 - `RUNTIME_VERIFIED` (CPH2237, bản cuối, trong Cài đặt): 2 lần chạm nghe được, 1 thấy chấm; dấu của lần đầu tắt sớm, không đứng lại đủ 2,5 giây. Chưa đo chính xác thời điểm tắt so với lần chạm thứ hai; chưa thử trong app Quản Lý Shop.
+
+### Nguyên nhân gốc trên Z Fold (26/12): quay "một ứng dụng"
+
+Video người dùng báo lỗi: `ESR_20261225_223112` (Z Fold8 Ultra, app Quản Lý Shop, bản app cũ).
+
+1. Hộp chia sẻ của Android 14+ mặc định "Chia sẻ một ứng dụng". Quay kiểu này video chỉ có app đó, KHÔNG có chấm "Hiển thị lần chạm" dù tuỳ chọn đang bật.
+2. Không có chấm thật, bộ dò bám vào thứ giống chấm: bấm "Thêm" thì bảng trong suốt trượt lên, ô sáng của tab đang chọn nhạt đi giống chấm hiện ra nên dấu rơi vào "Trang chủ"; con trỏ nhấp nháy trong ô tìm kiếm cũng vậy.
+
+**Sửa (`TouchScan`):** `isFinger` (chấm phải còn thấy trên trang chưa đổi; khớp dưới 0,75 thì bỏ, trừ sát mép), `trusted` (dưới 40% lần chạm có chấm thì coi như video không có chấm; kiểu dò lỏng chỉ dùng khi máy không vẽ chấm chuẩn), `_dotsMissing` cho dự án cũ, câu báo nhắc chọn toàn màn hình.
+
+- `TEST_VERIFIED` trên hình thật: video lỗi từ 3 dấu sai còn 0; 6 video khác giữ đủ 98 lần chạm và 22 cú vuốt.
+- `RUNTIME_VERIFIED` (Z Fold, bản mới): quay một ứng dụng, chuyển tab trong Quản Lý Shop (7 lần chạm, 3 lần quay lại): nghe 10, đặt 0 dấu, không còn dấu sai.
+- `NOT RUN`: cùng kịch bản với toàn màn hình (Z Fold rút cáp giữa chừng); câu báo mới chưa xem trên máy; chưa chạy lại video A55 với luật mới.
+- Cần dọn khi cắm lại Z Fold: `ESR_20261226_011147.mp4`, `/data/local/tmp/esr_run.json`, `/data/local/tmp/esr_g.sh`.

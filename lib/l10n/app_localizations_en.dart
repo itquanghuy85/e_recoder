@@ -1831,7 +1831,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get autoTouchesNoPlace =>
-      'The “Show taps” spot is not visible in this video, so the places are not known. The marks were left as they are. Turn that option on before recording, or add marks by hand.';
+      'The “Show taps” spot is not visible in this video, so the places are not known. The marks were left as they are. When recording, turn that option on and share the ENTIRE SCREEN (sharing one app leaves the spot out), or add marks by hand.';
 
   @override
   String get autoNoTouchesHeard =>
@@ -1839,7 +1839,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String autoHeardNoMarks(int n) {
-    return 'Heard $n touches but no marks were placed yet.';
+    return 'Heard $n touches but no marks were placed yet. If you shared one app, record again with the ENTIRE SCREEN: with one app shared the touch spot is not in the video.';
   }
 
   @override

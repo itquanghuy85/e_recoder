@@ -1828,7 +1828,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String get autoTouchesNoPlace =>
-      'Không thấy chấm tròn của “Hiển thị lần chạm” trong video, nên không biết bạn bấm ở đâu. Các dấu giữ nguyên. Hãy bật tuỳ chọn đó trước khi quay, hoặc tự thêm dấu.';
+      'Không thấy chấm tròn của “Hiển thị lần chạm” trong video, nên không biết bạn bấm ở đâu. Các dấu giữ nguyên. Khi quay, hãy bật tuỳ chọn đó và chọn chia sẻ TOÀN MÀN HÌNH (chia sẻ một ứng dụng thì không có chấm), hoặc tự thêm dấu.';
 
   @override
   String get autoNoTouchesHeard =>
@@ -1836,7 +1836,7 @@ class AppL10nVi extends AppL10n {
 
   @override
   String autoHeardNoMarks(int n) {
-    return 'Đã nghe $n lần chạm nhưng chưa đặt được dấu nào.';
+    return 'Đã nghe $n lần chạm nhưng chưa đặt được dấu nào. Nếu bạn đã chọn chia sẻ một ứng dụng, hãy quay lại với TOÀN MÀN HÌNH: chia sẻ một ứng dụng thì video không có chấm tròn.';
   }
 
   @override

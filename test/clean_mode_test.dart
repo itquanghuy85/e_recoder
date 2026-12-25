@@ -541,6 +541,23 @@ void main() {
       expect(c.project.markers.single.spec.x0, closeTo(0.2, 1e-9));
     });
 
+    test('an older project with far fewer dots than touches heard gets no marks', () async {
+      final fake = FakeRecorder();
+      addTearDown(fake.controller.close);
+      fake.touches = const [RawTouch(tMs: 4000), RawTouch(tMs: 12000)];
+      fake.touchPlaces[4000] = (x: 0.1, y: 0.93);
+      fake.touchPlaces[12000] = (x: 0.1, y: 0.13);
+      final c = make(fake);
+      c.applyForTest(c.project.copyWith(autoHeard: 25));
+      final before = c.project;
+      await c.directFromTouches(
+        options: c.directorOptions,
+        stepPrefix: 'Step ',
+      );
+      expect(c.lastTouches!.placed, isFalse);
+      expect(identical(c.project, before), isTrue);
+    });
+
     test('pressed twice: the marks are replaced, not doubled, and keep their look', () async {
       final fake = FakeRecorder();
       addTearDown(fake.controller.close);

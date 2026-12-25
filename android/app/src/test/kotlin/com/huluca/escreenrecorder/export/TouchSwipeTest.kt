@@ -132,6 +132,39 @@ class TouchSwipeTest {
         assertSwipe(frames)
     }
 
+    // ---- things that look like the dot ----
+
+    @Test
+    fun `a dot that shows in the very step the page starts to move is not a finger`() {
+        // Seen on a Z Fold8: "More" opens a sheet over the bottom bar and the lit "Home" tab fades like a dot.
+        val frames = (0L..3000L step 17).map { ms ->
+            val moved = if (ms < 1003) 0 else ((ms - 1003) / 17).toInt() * 30
+            val rows = picture(list)
+            val sheet = picture(other)
+            val a = IntArray(w * h) { if (it / w >= h - moved) sheet[it] else rows[it] }
+            LumaDecoder.Frame(ms, a.also { if (ms in 1003..1015) it.spot(30.0, 60.0) }, w, h)
+        }
+        assertTrue(locate(frames).first()["via"] != "dot")
+    }
+
+    private fun found(via: String, loose: Boolean = false) = mapOf<String, Any?>("tMs" to 1L, "via" to via, "loose" to loose)
+
+    @Test
+    fun `a few dots among many touches are not dots`() {
+        val r = TouchScan.trusted(List(10) { found(if (it < 3) "dot" else "none") })
+        assertEquals(0, r.count { it["via"] == "dot" })
+        val ok = TouchScan.trusted(List(10) { found(if (it < 7) "dot" else "none") })
+        assertEquals(7, ok.count { it["via"] == "dot" })
+    }
+
+    @Test
+    fun `the loose patch counts only on a phone that draws its dot in another way`() {
+        val mixed = TouchScan.trusted(List(10) { found("dot", loose = it > 6) })
+        assertEquals(7, mixed.count { it["via"] == "dot" })
+        val own = TouchScan.trusted(List(10) { found(if (it < 8) "dot" else "react", loose = true) })
+        assertEquals(8, own.count { it["via"] == "dot" })
+    }
+
     // ---- a video whose touches were not heard ----
 
     @Test

@@ -205,6 +205,15 @@ class EditorController extends ChangeNotifier {
   /// What the last "build from touches" found: touches, typing steps, and whether their places were known.
   ({int taps, int typing, bool placed})? lastTouches;
 
+  /// An older project only knows how many touches were heard. Far fewer dots than that: the recording has none
+  /// (it happens with "show taps" on), and what was found only looks like one.
+  static bool _dotsMissing(EditProject p, List<TouchEvent> events) {
+    final heard = p.autoHeard ?? 0;
+    return p.heardMs.isEmpty &&
+        heard >= 5 &&
+        events.where((e) => e.hasPosition).length < heard * 0.4;
+  }
+
   /// Looks for the places of the touches again and draws marks, captions and freezes from them, as one
   /// undoable step, in place of the automatic marks that are there. Only a place that was SEEN (the spot of
   /// "show taps") gets a mark: this used to put every touch in the middle of the picture, on top of the right
@@ -250,7 +259,7 @@ class EditorController extends ChangeNotifier {
             .map((e) => e.group)
             .toSet()
             .length,
-        placed: events.any((e) => e.hasPosition),
+        placed: events.any((e) => e.hasPosition) && !_dotsMissing(src, events),
       );
       if (!lastTouches!.placed) return;
       // The project is taken only after the last wait: an edit made while the still stretches were

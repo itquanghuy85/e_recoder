@@ -224,13 +224,48 @@ object TouchScan {
                 // Presses on the navigation bar are added at the end of the list.
                 val more = if (endMs > 0) barTouches(dec, timesMs, endMs) else emptyList()
                 val all = locateWith(dec, timesMs + more, dots)
-                all.take(timesMs.size) + all.drop(timesMs.size).filter { it["via"] == "dot" && it["dist"] == 0.0 && (it["y"] as Double) >= 1 - BAR_BOTTOM }
+                trusted(all.take(timesMs.size)) + all.drop(timesMs.size).filter { it["via"] == "dot" && it["dist"] == 0.0 && (it["y"] as Double) >= 1 - BAR_BOTTOM }
             }
         } catch (e: Exception) {
             android.util.Log.w("TouchScan", "fast locate failed, frame by frame", e)
             locateFrameByFrame(ctx, uri, timesMs)
         }
     }
+
+    /**
+     * Which of the places found for the heard touches are the finger's dot at all. "Show taps" can be on and still
+     * leave no dot in the recording (seen on a Z Fold8, 25/12): then the few "dots" are bits of the app that look
+     * like one, and a mark there shows the viewer a wrong place. So most touches must have one. The loose patch
+     * only counts on a phone that draws its dot in another way: where no touch at all shows Android's own.
+     */
+    internal fun trusted(found: List<Map<String, Any?>>): List<Map<String, Any?>> {
+        val shaped = found.count { it["via"] == "dot" && it["loose"] != true }
+        val loose = found.count { it["via"] == "dot" && it["loose"] == true }
+        val useLoose = shaped == 0 && loose >= found.size * MOST
+        val drawn = found.size < FEW || useLoose || shaped >= found.size * SOME
+        return found.map {
+            if (it["via"] == "dot" && (!drawn || (it["loose"] == true && !useLoose))) it + ("via" to "react") else it
+        }
+    }
+
+    private const val MOST = 0.6
+    private const val SOME = 0.4
+    private const val FEW = 5
+
+    /**
+     * Whether what looks like the dot at [dot], landed between [p] and [f], is one: a finger stays for a moment on a
+     * page that has not changed yet. Seen on a Z Fold8: a see-through sheet that slides up over a bottom bar makes
+     * the lit tab fade just like a dot appears, and "More" was marked on "Home". A blinking text cursor fits badly
+     * too, but not at the edge of the picture, where a real dot is cut off.
+     */
+    private fun isFinger(f: LumaDecoder.Frame, dot: DoubleArray, later: List<IntArray>): Boolean {
+        if (dot[4] < SURE_FIT && dot[0] in EDGE..1 - EDGE) return false
+        if (later.isEmpty()) return true
+        return later.any { changedBlocks(f.luma, it, f.w, f.h) < 0.05 }
+    }
+
+    private const val SURE_FIT = 0.75
+    private const val EDGE = 0.04
 
     private fun durationOf(ctx: Context, uri: Uri): Long {
         val mmr = MediaMetadataRetriever()
@@ -287,6 +322,8 @@ object TouchScan {
             }
             var spot: DoubleArray? = null
             var fromDot = false
+            var loose = false
+            var finger = true
             var travelled = false
             var changeMs = -1L
             var transition = false
@@ -304,11 +341,14 @@ object TouchScan {
                 // The shape first: it also sees a pale dot on a white page, on text or on a row that lights up. The
                 // loose patch is for phones that draw their dot in another way.
                 val seenAgain = frames.filter { it.ms > f.ms && it.ms <= f.ms + 70 && it.w == f.w && it.h == f.h }
-                val dot = TouchDot.find(p.luma, f.luma, f.w, f.h, seenAgain.map { it.luma })
+                val shaped = TouchDot.find(p.luma, f.luma, f.w, f.h, seenAgain.map { it.luma })
+                val dot = shaped
                     ?: patch(p.luma, f.luma, f.w, f.h)?.takeIf { f.ms > t - 60 && it[1] < 1 - BAR_BOTTOM }
                 if (dot != null && dot[1] > BAR_TOP) {
                     spot = dot
                     fromDot = true
+                    loose = shaped == null
+                    finger = shaped == null || isFinger(f, shaped, seenAgain.map { it.luma })
                     dotMs = f.ms
                     // Up to the next touch only: another finger's dot is not this one having moved.
                     val end = minOf(f.ms + FOLLOW_MS, if (next == Long.MAX_VALUE) next else next - 60)
@@ -347,6 +387,11 @@ object TouchScan {
             val quick = changeMs in (t + 1)..(t + SWIPE_CHANGE_MS)
             val swipe = travelled || (if (fromDot) scrolledAtOnce(frames, before, dotMs) else quick) ||
                 (spot == null && isScroll(frames, t))
+            // Not a finger's dot, and not one that is moving away either: the place is not known.
+            if (fromDot && !finger && !swipe) {
+                fromDot = false
+                spot = null
+            }
             com.huluca.escreenrecorder.DiagLog.log(
                 "locate",
                 "t=$t swipe=$swipe dot=$fromDot travelled=$travelled frames=${frames.size} ${frames.first().ms}..${frames.last().ms} " +
@@ -357,7 +402,7 @@ object TouchScan {
             mapOf(
                 "tMs" to t, "x" to (spot?.get(0) ?: -1.0), "y" to (spot?.get(1) ?: -1.0),
                 "durMs" to 0L, "dist" to if (swipe) SWIPE_DIST else 0.0,
-                "changeMs" to changeMs,
+                "changeMs" to changeMs, "loose" to loose,
                 // "dot": the spot of "show taps", exact. "react": guessed from what changed on screen.
                 "via" to if (fromDot) "dot" else if (spot != null) "react" else "none",
             )

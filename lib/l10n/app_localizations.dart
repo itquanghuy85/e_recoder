@@ -3472,7 +3472,7 @@ abstract class AppL10n {
   /// No description provided for @autoTouchesNoPlace.
   ///
   /// In vi, this message translates to:
-  /// **'Không thấy chấm tròn của “Hiển thị lần chạm” trong video, nên không biết bạn bấm ở đâu. Các dấu giữ nguyên. Hãy bật tuỳ chọn đó trước khi quay, hoặc tự thêm dấu.'**
+  /// **'Không thấy chấm tròn của “Hiển thị lần chạm” trong video, nên không biết bạn bấm ở đâu. Các dấu giữ nguyên. Khi quay, hãy bật tuỳ chọn đó và chọn chia sẻ TOÀN MÀN HÌNH (chia sẻ một ứng dụng thì không có chấm), hoặc tự thêm dấu.'**
   String get autoTouchesNoPlace;
 
   /// No description provided for @autoNoTouchesHeard.
@@ -3484,7 +3484,7 @@ abstract class AppL10n {
   /// No description provided for @autoHeardNoMarks.
   ///
   /// In vi, this message translates to:
-  /// **'Đã nghe {n} lần chạm nhưng chưa đặt được dấu nào.'**
+  /// **'Đã nghe {n} lần chạm nhưng chưa đặt được dấu nào. Nếu bạn đã chọn chia sẻ một ứng dụng, hãy quay lại với TOÀN MÀN HÌNH: chia sẻ một ứng dụng thì video không có chấm tròn.'**
   String autoHeardNoMarks(int n);
 
   /// No description provided for @autoFindAgain.
