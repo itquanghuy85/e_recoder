@@ -346,12 +346,18 @@ class NativeRecorder {
 
   /// Where on the picture each of [timesMs] was touched, found from how the screen reacted (or from the
   /// "show taps" spot). The result has one entry per time, in order; x/y are null when the place is unknown.
-  Future<List<RawTouch>> locateTouches(String uri, List<int> timesMs) async {
+  /// With [missed], presses on the navigation bar (Android does not report them) are added at the end.
+  Future<List<RawTouch>> locateTouches(
+    String uri,
+    List<int> timesMs, {
+    bool missed = false,
+  }) async {
     if (timesMs.isEmpty) return const [];
     final raw =
         await _method.invokeListMethod<Map<dynamic, dynamic>>('locateTouches', {
           'uri': uri,
           'times': timesMs,
+          'missed': missed,
         }) ??
         const [];
     return [for (final m in raw) RawTouch.fromMap(m)];

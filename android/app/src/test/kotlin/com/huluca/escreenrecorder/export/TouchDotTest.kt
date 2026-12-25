@@ -93,4 +93,71 @@ class TouchDotTest {
             assertEquals(8.0 / w, r["x"] as Double, 0.015)
         }
     }
+
+    private fun film(draw: (Long) -> IntArray) = (0L..4000L step 33).map { LumaDecoder.Frame(it, draw(it), w, h) }
+
+    private fun source(frames: List<LumaDecoder.Frame>) = TouchScan.WindowSource { a, b -> frames.filter { it.ms in a..b } }
+
+    @Test
+    fun `a pale spot dragged over a page that does not scroll is a swipe`() {
+        val frames = film { ms -> if (ms in 1025..1700) flat(242).spot(54.0, 170.0 - (ms - 1025) * 0.06) else flat(242) }
+        val r = TouchScan.locateWith(source(frames), listOf(1000L), dots = true).first()
+        assertTrue("dist ${r["dist"]}", (r["dist"] as Double) >= 0.05)
+    }
+
+    @Test
+    fun `a pale spot that rests, then a page opens, is a tap`() {
+        val frames = film { ms -> val p = if (ms >= 1300) text() else flat(242); if (ms in 1025..1250) p.spot(54.0, 170.0) else p }
+        val r = TouchScan.locateWith(source(frames), listOf(1000L), dots = true).first()
+        assertEquals("dot", r["via"])
+        assertEquals(0.0, r["dist"] as Double, 0.0)
+    }
+
+    @Test
+    fun `a page that stands still gives few pictures and its touch is still found`() {
+        val frames = listOf(0L, 500L, 1025L, 1058L, 1200L, 1700L, 2200L).map { ms ->
+            LumaDecoder.Frame(ms, if (ms in 1025L..1100L) flat(242).spot(54.0, 100.0) else flat(242), w, h)
+        }
+        assertEquals("dot", TouchScan.locateWith(source(frames), listOf(1100L), dots = true).first()["via"])
+    }
+
+    @Test
+    fun `presses on the navigation bar that nobody reported are found, others are left to the reports`() {
+        val frames = film { ms ->
+            when (ms) {
+                in 1025..1120 -> flat(242).spot(78.0, 234.0)
+                in 2025..2120 -> flat(242).spot(50.0, 100.0)
+                in 3025..3120 -> flat(242).spot(54.0, 234.0)
+                else -> flat(242)
+            }
+        }
+        val found = TouchScan.barTouches(source(frames), listOf(2000L, 3010L), 4000)
+        assertEquals(1, found.size)
+        assertEquals(1010.0, found[0].toDouble(), 40.0)
+    }
+
+    @Test
+    fun `our own still frame has the right colours and a wrong picture is noticed`() {
+        assertEquals(0xFFFFFFFF.toInt(), FrameGrabber.rgb(235, 128, 128, bt601 = false, full = false))
+        assertEquals(0xFF000000.toInt(), FrameGrabber.rgb(16, 128, 128, bt601 = false, full = false))
+        val red = FrameGrabber.rgb(63, 102, 240, bt601 = false, full = false)
+        assertTrue("red ${Integer.toHexString(red)}", (red shr 16 and 255) > 250 && (red shr 8 and 255) < 5 && (red and 255) < 5)
+        val a = IntArray(7200) { if (it % 7 == 0) 60 else 240 }
+        assertTrue(FrameGrabber.differ(a, IntArray(7200) { 240 }))
+        assertTrue(!FrameGrabber.differ(a, IntArray(7200) { a[it] + 6 }))
+    }
+
+    @Test
+    fun `a page that slides sideways after the finger went up is a tap`() {
+        val page = { s: Int -> IntArray(w * h) { val x = it % w - s; val y = it / w; if (x < 0) 90 else if (y % 11 < 3 && (x * 5 + y / 11 * 7) % 13 < 6) 70 else 243 } }
+        val frames = (0L..3000L step 16).map { ms ->
+            val p = page(if (ms < 1290) 0 else minOf(w - 1, ((ms - 1290) / 16 * 3).toInt()))
+            LumaDecoder.Frame(ms, if (ms in 1020..1180) p.spot(8.0, 21.5) else p, w, h)
+        }
+        for (heard in listOf(900L, 1000L, 1120L)) {
+            val r = TouchScan.locateWith(source(frames), listOf(heard), dots = true).first()
+            assertEquals("dot", r["via"])
+            assertEquals("heard $heard", 0.0, r["dist"] as Double, 0.0)
+        }
+    }
 }

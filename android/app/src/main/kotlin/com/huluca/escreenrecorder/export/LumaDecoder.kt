@@ -60,6 +60,12 @@ class LumaDecoder(
      */
     fun window(fromMs: Long, toMs: Long): List<Frame> {
         val out = ArrayList<Frame>()
+        each(fromMs, toMs, 0.0) { out.add(it) }
+        return out
+    }
+
+    /** The same frames one by one; above [fromY] (a share of the height) they are left black, which is much faster. */
+    fun each(fromMs: Long, toMs: Long, fromY: Double, use: (Frame) -> Unit) {
         codec.flush()
         ex.seekTo(fromMs.coerceAtLeast(0) * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         val info = MediaCodec.BufferInfo()
@@ -86,7 +92,7 @@ class LumaDecoder(
                 val ms = info.presentationTimeUs / 1000
                 val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                 if (info.size > 0 && ms >= fromMs - 40 && ms <= toMs) {
-                    codec.getOutputImage(o)?.use { img -> out.add(lumaOf(img, ms)) }
+                    codec.getOutputImage(o)?.use { img -> use(lumaOf(img, ms, fromY)) }
                 }
                 codec.releaseOutputBuffer(o, false)
                 if (eos || ms > toMs) break
@@ -95,10 +101,12 @@ class LumaDecoder(
                 if (++idle > 300) break
             }
         }
-        return out
     }
 
-    private fun lumaOf(img: android.media.Image, ms: Long): Frame {
+    // One line of the picture: copying whole lines is many times faster than asking the buffer for each pixel.
+    private var line = ByteArray(0)
+
+    private fun lumaOf(img: android.media.Image, ms: Long, fromY: Double): Frame {
         val plane = img.planes[0]
         val buf = plane.buffer
         val row = plane.rowStride
@@ -111,30 +119,35 @@ class LumaDecoder(
         val w = (vw * k).toInt().coerceIn(1, boxW)
         val h = (vh * k).toInt().coerceIn(1, boxH)
         val out = IntArray(w * h)
-        for (y in 0 until h) {
+        val need = (ox + vw - 1) * pix + 1
+        if (line.size < need) line = ByteArray(need)
+        val sums = IntArray(w)
+        val counts = IntArray(w)
+        for (y in (h * fromY).toInt() until h) {
             val sy0 = oy + y * vh / h
             val sy1 = maxOf(sy0 + 1, oy + (y + 1) * vh / h)
-            for (x in 0 until w) {
-                val sx0 = ox + x * vw / w
-                val sx1 = maxOf(sx0 + 1, ox + (x + 1) * vw / w)
-                // A sparse 4x4 sample of the cell is plenty for "did this part change".
-                var sum = 0
-                var n = 0
-                val stepY = maxOf(1, (sy1 - sy0) / 4)
-                val stepX = maxOf(1, (sx1 - sx0) / 4)
-                var yy = sy0
-                while (yy < sy1) {
+            sums.fill(0)
+            counts.fill(0)
+            // A sparse 4x4 sample of the cell is plenty for "did this part change".
+            val stepY = maxOf(1, (sy1 - sy0) / 4)
+            var yy = sy0
+            while (yy < sy1) {
+                buf.position(yy * row)
+                buf.get(line, 0, need)
+                for (x in 0 until w) {
+                    val sx0 = ox + x * vw / w
+                    val sx1 = maxOf(sx0 + 1, ox + (x + 1) * vw / w)
+                    val stepX = maxOf(1, (sx1 - sx0) / 4)
                     var xx = sx0
                     while (xx < sx1) {
-                        sum += buf.get(yy * row + xx * pix).toInt() and 0xFF
-                        n++
+                        sums[x] += line[xx * pix].toInt() and 0xFF
+                        counts[x]++
                         xx += stepX
                     }
-                    yy += stepY
                 }
-                val yv = if (n == 0) 16 else sum / n
-                out[y * w + x] = ((yv - 16) * 255 / 219).coerceIn(0, 255)
+                yy += stepY
             }
+            for (x in 0 until w) out[y * w + x] = ((sums[x] / counts[x] - 16) * 255 / 219).coerceIn(0, 255)
         }
         return Frame(ms, out, w, h)
     }

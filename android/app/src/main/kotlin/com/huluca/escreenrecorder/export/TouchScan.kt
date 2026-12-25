@@ -170,7 +170,7 @@ object TouchScan {
      * screen really changed after it. Decodes each touch's window once ([LumaDecoder]); falls back to
      * the frame-by-frame reader when the phone's decoder cannot hand out its pictures.
      */
-    fun locate(ctx: Context, uri: Uri, timesMs: List<Long>): List<Map<String, Any?>> {
+    fun locate(ctx: Context, uri: Uri, timesMs: List<Long>, missed: Boolean = false): List<Map<String, Any?>> {
         if (timesMs.isEmpty()) return emptyList()
         return try {
             val dots = try {
@@ -178,12 +178,52 @@ object TouchScan {
             } catch (_: Exception) {
                 false
             }
-            LumaDecoder(ctx, uri).use { dec -> locateWith(dec, timesMs, dots) }
+            val endMs = if (missed && dots) durationOf(ctx, uri) else 0L
+            LumaDecoder(ctx, uri).use { dec ->
+                // Presses on the navigation bar are added at the end of the list.
+                val more = if (endMs > 0) barTouches(dec, timesMs, endMs) else emptyList()
+                val all = locateWith(dec, timesMs + more, dots)
+                all.take(timesMs.size) + all.drop(timesMs.size).filter { it["via"] == "dot" && it["dist"] == 0.0 && (it["y"] as Double) >= 1 - BAR_BOTTOM }
+            }
         } catch (e: Exception) {
             android.util.Log.w("TouchScan", "fast locate failed, frame by frame", e)
             locateFrameByFrame(ctx, uri, timesMs)
         }
     }
+
+    private fun durationOf(ctx: Context, uri: Uri): Long {
+        val mmr = MediaMetadataRetriever()
+        return try {
+            mmr.setDataSource(ctx, uri)
+            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong() ?: 0L
+        } catch (_: Exception) {
+            0L
+        } finally {
+            try { mmr.release() } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Android does not tell another app about touches on the navigation bar (Back, Home), so these are not
+     * among the heard [timesMs]. The dot of "show taps" is looked for there over the whole recording.
+     */
+    internal fun barTouches(dec: WindowSource, timesMs: List<Long>, endMs: Long): List<Long> {
+        if (endMs > SWEEP_MAX_MS) return emptyList()
+        val out = ArrayList<Long>()
+        var prev: LumaDecoder.Frame? = null
+        dec.strip(0, endMs, 1 - 3 * BAR_BOTTOM) { f ->
+            val p = prev
+            if (p == null || f.ms > p.ms) prev = f
+            if (p == null || f.ms <= p.ms || p.w != f.w || p.h != f.h || f.ms - p.ms > 1500) return@strip
+            val dot = TouchDot.find(p.luma, f.luma, f.w, f.h, fromY = 1 - BAR_BOTTOM) ?: return@strip
+            val t = f.ms - 20
+            if (dot[4] >= BAR_FIT && timesMs.none { abs(it - t) < 250 } && (out.isEmpty() || t - out.last() >= 250)) out += t
+        }
+        return out
+    }
+
+    private const val SWEEP_MAX_MS = 15 * 60_000L
+    private const val BAR_FIT = 0.75
 
     /** The decoding-free part of [locate], on frames already decoded per window (unit tested). */
     internal fun locateWith(dec: WindowSource, timesMs: List<Long>, dots: Boolean = false): List<Map<String, Any?>> {
@@ -193,7 +233,7 @@ object TouchScan {
             val until = minOf(t + CHANGE_SCAN_MS, next)
             // A press lights up within a few frames; what shows later (a toast, a spinner) is the app, not the finger.
             val reactUntil = t + REACT_WINDOW_MS
-            val frames = dec.window((t - 90 - 400).coerceAtLeast(0), maxOf(until, reactUntil))
+            val frames = dec.window((t - 90 - QUIET_GAP_MS).coerceAtLeast(0), maxOf(until, reactUntil))
             if (frames.isEmpty()) throw IllegalStateException("no frames")
             val before = frames.lastOrNull { it.ms <= t - 90 } ?: frames.first()
             // What was already moving before the touch (a previous page still sliding, a blinking cursor)
@@ -231,7 +271,8 @@ object TouchScan {
                     dotMs = f.ms
                     // Up to the next touch only: another finger's dot is not this one having moved.
                     val end = minOf(f.ms + FOLLOW_MS, if (next == Long.MAX_VALUE) next else next - 60)
-                    travelled = dotTravelled(p, f, dot, frames.filter { it.ms > f.ms && it.ms <= end })
+                    val after = untilLifted(p, dot, frames.filter { it.ms > f.ms && it.ms <= end })
+                    travelled = dotTravelled(p, f, dot, after) || paleDotTravelled(p, dot, after)
                     break
                 }
             }
@@ -356,6 +397,74 @@ object TouchScan {
         return false
     }
 
+    /**
+     * The frames of [after] while the finger can still be down: once the spot is gone and the page looks as it
+     * did before the touch ([base]), the finger is up, and a page that slides away then was opened by a tap.
+     */
+    private fun untilLifted(base: LumaDecoder.Frame, dot: DoubleArray, after: List<LumaDecoder.Frame>): List<LumaDecoder.Frame> {
+        val w = base.w
+        val h = base.h
+        var gone = 0
+        for ((i, f) in after.withIndex()) {
+            if (f.w != w || f.h != h) continue
+            var elsewhere = 0
+            // A phone's own, darker dot is not known by its shape: anything that stands out here is it.
+            var here = 0
+            for (p in f.luma.indices) {
+                val d = abs(f.luma[p] - base.luma[p])
+                if (d <= 6) continue
+                if (hypot(p % w - dot[0] * w, p / w - dot[1] * h) > 9) elsewhere++ else if (d > DIFF) here++
+            }
+            val up = elsewhere < 12 && here < MIN_AREA && !TouchDot.isAt(base.luma, f.luma, w, h, dot) && TouchDot.find(base.luma, f.luma, w, h) == null
+            gone = if (up) gone + 1 else 0
+            if (gone == 2) return after.take(i)
+        }
+        return after
+    }
+
+    /**
+     * The same question for the pale spot on a white page, which [patch] does not see: it left its place and is
+     * found by its shape further off, twice, on the page as it lies then (scrolled along or not). Bits of a moving
+     * page look like the spot here and there, so both finds must lie on one way out from where it landed, the
+     * second no nearer than the first, and a page that moves must move that same way.
+     */
+    internal fun paleDotTravelled(base: LumaDecoder.Frame, dot: DoubleArray, after: List<LumaDecoder.Frame>): Boolean {
+        val w = base.w
+        val h = base.h
+        var first: DoubleArray? = null
+        for (f in after) {
+            if (f.w != w || f.h != h) continue
+            if (TouchDot.isAt(base.luma, f.luma, w, h, dot)) continue
+            var way: IntArray? = null
+            var now = TouchDot.find(base.luma, f.luma, w, h)
+            if (now == null) {
+                val s = shiftOf(base.luma, f.luma, w, h) ?: continue
+                // Between two whole pixels the page itself is blurred and hides the spot; another frame fits better.
+                if (s[2] > 2) continue
+                val moved = IntArray(w * h) {
+                    val x = it % w - s[0]
+                    val y = it / w - s[1]
+                    if (x in 0 until w && y in 0 until h) base.luma[y * w + x] else f.luma[it]
+                }
+                now = TouchDot.find(moved, f.luma, w, h)
+                way = s
+            }
+            if (now == null) continue
+            val dx = (now[0] - dot[0]) * w
+            val dy = (now[1] - dot[1]) * h
+            val far = hypot(dx, dy)
+            if (far < MOVE_PX || (way != null && !sameWay(dx, dy, way[0].toDouble(), way[1].toDouble()))) continue
+            val one = first
+            if (one != null && far >= hypot(one[0], one[1]) && sameWay(dx, dy, one[0], one[1])) return true
+            if (one == null) first = doubleArrayOf(dx, dy)
+        }
+        return false
+    }
+
+    /** Whether two moves point the same way, give or take 30 degrees. */
+    private fun sameWay(ax: Double, ay: Double, bx: Double, by: Double): Boolean =
+        ax * bx + ay * by >= 0.87 * hypot(ax, ay) * hypot(bx, by)
+
     /** The mean difference of a 7 x 7 square of [b] around ([cx], [cy]) from [a] moved by ([sx], [sy]). */
     private fun residual(a: IntArray, b: IntArray, w: Int, h: Int, cx: Int, cy: Int, sx: Int, sy: Int): Double {
         var sum = 0L
@@ -470,10 +579,17 @@ object TouchScan {
     /** Frames of a time window; [LumaDecoder] in the app, a list in tests. */
     fun interface WindowSource {
         fun window(fromMs: Long, toMs: Long): List<LumaDecoder.Frame>
+
+        /** The frames one by one, of which only the part below [fromY] (a share of the height) is needed. */
+        fun strip(fromMs: Long, toMs: Long, fromY: Double, use: (LumaDecoder.Frame) -> Unit) = window(fromMs, toMs).forEach(use)
     }
 
     private fun LumaDecoder.use(block: (WindowSource) -> List<Map<String, Any?>>) = try {
-        block(WindowSource { a, b -> window(a, b) })
+        val dec = this
+        block(object : WindowSource {
+            override fun window(fromMs: Long, toMs: Long) = dec.window(fromMs, toMs)
+            override fun strip(fromMs: Long, toMs: Long, fromY: Double, use: (LumaDecoder.Frame) -> Unit) = dec.each(fromMs, toMs, fromY, use)
+        })
     } finally {
         close()
     }
@@ -645,6 +761,9 @@ object TouchScan {
     private const val GROW_MS = 150L
     private const val DOT_WINDOW_MS = 300L
     private const val DOT_EARLY_MS = 160L
+
+    // A page that stands still gives one frame every 500 ms: look back far enough to have the one before the touch.
+    private const val QUIET_GAP_MS = 750L
     private const val REACT_WINDOW_MS = 400L
     private const val BAR_TOP = 0.045
     private const val BAR_BOTTOM = 0.035

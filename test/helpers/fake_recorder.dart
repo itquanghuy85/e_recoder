@@ -87,7 +87,11 @@ class FakeRecorder implements NativeRecorder {
   final Set<int> guessedPlaces = {};
 
   @override
-  Future<List<RawTouch>> locateTouches(String uri, List<int> timesMs) async {
+  Future<List<RawTouch>> locateTouches(
+    String uri,
+    List<int> timesMs, {
+    bool missed = false,
+  }) async {
     calls.add('locateTouches:${timesMs.length}');
     if (locateGate != null) await locateGate!.future;
     return [

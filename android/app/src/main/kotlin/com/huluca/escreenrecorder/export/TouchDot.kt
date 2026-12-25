@@ -110,6 +110,14 @@ internal object TouchDot {
         return 1 - (e2 - e1 * e1 / n) / moved
     }
 
+    /** Whether the spot still sits at [dot] (as [find] gave it), [a] being the picture before it landed. */
+    fun isAt(a: IntArray, b: IntArray, w: Int, h: Int, dot: DoubleArray): Boolean {
+        val x = (dot[0] * w).toInt()
+        val y = (dot[1] * h).toInt()
+        for (cy in y - 1..y + 1) for (cx in x - 1..x + 1) for (s in halves(w)) if (fit(a, b, w, h, cx, cy, s) >= FIT_LATER) return true
+        return false
+    }
+
     /** The share of the picture's blocks where something else is drawn now; one that only got lighter or darker is not. */
     private fun moving(a: IntArray, b: IntArray, w: Int, h: Int): Double {
         var changed = 0
@@ -135,7 +143,7 @@ internal object TouchDot {
      * pixels; null when there is none. [later] are the next frames: the spot must still be there in the first
      * of them that did not change as a whole.
      */
-    fun find(a: IntArray, b: IntArray, w: Int, h: Int, later: List<IntArray> = emptyList()): DoubleArray? {
+    fun find(a: IntArray, b: IntArray, w: Int, h: Int, later: List<IntArray> = emptyList(), fromY: Double = 0.0): DoubleArray? {
         if (a.size != b.size || a.size != w * h) return null
         // On a page that slides or opens, bits of text look like the spot everywhere: no place is better than a wrong one.
         if (moving(a, b, w, h) >= MOVING) return null
@@ -144,7 +152,7 @@ internal object TouchDot {
         // The rim is one pixel thin: half a pixel off, the right place scores little more than a wrong one. So
         // the best few places are all looked at again in thirds of a pixel.
         val rough = ArrayList<Triple<Double, Int, Int>>()
-        for (cy in 2 until h - 1) for (cx in 1 until w - 1) {
+        for (cy in maxOf(2, (h * fromY).toInt()) until h - 1) for (cx in 1 until w - 1) {
             // The screen's rounded corners look like the rim when a page opens behind them.
             if ((cx < w * CORNER || cx > w * (1 - CORNER)) && (cy < h * CORNER / 2 || cy > h * (1 - CORNER / 2))) continue
             // Where nothing changed there is no spot; most of the picture ends here.

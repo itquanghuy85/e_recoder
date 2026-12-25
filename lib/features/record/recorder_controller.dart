@@ -281,7 +281,11 @@ class RecorderController extends Notifier<RecorderState> {
         // what changed on screen is often wrong (a calculator: the number line, not the key), and
         // right after recording nobody reviews it.
         final placed = [
-          for (final p in await _native.locateTouches(uri, heard))
+          for (final p in await _native.locateTouches(
+            uri,
+            heard,
+            missed: true,
+          ))
             p.exact ? p : p.withoutPlace(),
         ];
         final events = TouchClassifier.classify(placed);

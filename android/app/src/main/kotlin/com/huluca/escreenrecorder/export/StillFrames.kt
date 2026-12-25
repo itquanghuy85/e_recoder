@@ -13,14 +13,21 @@ object StillFrames {
     /** The exact frame of [uri] at [atMs], scaled to [w] x [h]. */
     fun frame(ctx: Context, uri: String, atMs: Long, w: Int, h: Int, dir: File): File {
         dir.mkdirs()
-        val out = File(dir, "still_${uri.hashCode()}_${atMs}_${w}x$h.png")
+        val out = File(dir, "still2_${uri.hashCode()}_${atMs}_${w}x$h.png")
         if (out.exists() && out.length() > 0) return out
         val mmr = MediaMetadataRetriever()
         try {
             mmr.setDataSource(ctx, Uri.parse(uri))
-            val src = mmr.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST)
+            val asked = mmr.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST)
+            // Some phones answer with a picture from many seconds earlier: checked against our own decoding.
+            val shown = FrameGrabber.grab(ctx, Uri.parse(uri), atMs)
+            val wrong = asked != null && shown != null && FrameGrabber.differ(FrameGrabber.points(asked), FrameGrabber.points(shown))
+            if (wrong) com.huluca.escreenrecorder.DiagLog.log("still", "wrong picture from the phone at $atMs, using our own")
+            val src = (if (wrong) shown else asked ?: shown)
                 ?: mmr.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 ?: throw IllegalStateException("no frame at $atMs")
+            if (asked !== src) asked?.recycle()
+            if (shown !== src) shown?.recycle()
             val bmp = if (src.width == w && src.height == h) src else Bitmap.createScaledBitmap(src, w, h, true)
             write(out) { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
             if (bmp !== src) src.recycle()
