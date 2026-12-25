@@ -160,4 +160,54 @@ class TouchDotTest {
             assertEquals("heard $heard", 0.0, r["dist"] as Double, 0.0)
         }
     }
+
+    @Test
+    fun `a wide or lying screen is looked at so that a dot keeps its size`() {
+        assertEquals(108 to 240, LumaDecoder.scanSize(1080, 2400))
+        assertEquals(108 to 240, LumaDecoder.scanSize(720, 1600))
+        assertEquals(240 to 108, LumaDecoder.scanSize(2400, 1080))
+        assertEquals(216 to 240, LumaDecoder.scanSize(1080, 1198))
+        assertEquals(103 to 240, LumaDecoder.scanSize(1080, 2520))
+        assertEquals(216 to 346, LumaDecoder.scanSize(1200, 1920))
+    }
+
+    @Test
+    fun `a pale spot is found on a white page of a foldable's inner screen and on a lying phone`() {
+        for ((fw, fh) in listOf(216 to 240, 240 to 108)) {
+            val a = IntArray(fw * fh) { 242 }
+            val b = a.copyOf()
+            // The spot of the upright scan, copied to the middle of the wider one.
+            val s = flat(242).spot(54.3, 54.6)
+            for (y in 44..64) for (x in 44..64) b[y * fw + x + 30] = s[y * w + x]
+            val d = TouchDot.find(a, b, fw, fh, listOf(b))
+            assertNotNull("$fw x $fh", d)
+            assertEquals(84.3, d!![0] * fw, 1.0)
+            assertEquals(54.6, d[1] * fh, 1.0)
+        }
+    }
+
+    @Test
+    fun `a round icon whose row stops being highlighted is no spot`() {
+        // The icon as recorded on a Galaxy Z Fold, in its highlighted row and after.
+        val lit = listOf(
+            listOf(51, 55, 101, 129, 124, 75, 51, 51), listOf(56, 161, 180, 180, 181, 180, 108, 48),
+            listOf(124, 183, 190, 193, 184, 186, 183, 67), listOf(169, 183, 190, 226, 211, 186, 183, 105),
+            listOf(172, 184, 196, 240, 219, 195, 182, 108), listOf(136, 182, 194, 193, 188, 187, 184, 76),
+            listOf(67, 175, 181, 183, 180, 180, 132, 48), listOf(50, 68, 126, 155, 150, 101, 52, 51),
+        )
+        val plain = listOf(
+            listOf(0, 6, 71, 108, 101, 36, 0, 0), listOf(13, 151, 180, 180, 181, 179, 77, 3),
+            listOf(104, 183, 190, 193, 184, 186, 182, 27), listOf(164, 183, 190, 226, 211, 186, 183, 79),
+            listOf(170, 184, 196, 240, 219, 195, 182, 84), listOf(120, 182, 194, 193, 188, 187, 184, 41),
+            listOf(28, 171, 181, 183, 180, 180, 112, 6), listOf(1, 23, 108, 146, 137, 73, 1, 1),
+        )
+        fun page(row: Int, icon: List<List<Int>>) = flat(0).also { p ->
+            for (y in 110 until 130) for (x in 6 until w) p[y * w + x] = row
+            for (y in 0..7) for (x in 0..7) p[(116 + y) * w + 16 + x] = icon[y][x]
+        }
+        val still = page(0, plain)
+        assertNull(TouchDot.find(page(51, lit), still, w, h))
+        // A finger that lands on that very icon is still seen.
+        assertAt(20.0, 120.0, still, still.spot(20.0, 120.0))
+    }
 }

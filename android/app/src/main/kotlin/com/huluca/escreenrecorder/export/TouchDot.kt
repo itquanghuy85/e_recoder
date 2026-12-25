@@ -19,8 +19,8 @@ internal object TouchDot {
         255.0, 255.0, 255.0, 255.0,
     )
 
-    // The image is 33 dp wide; phones are 360 to 430 dp wide. As a share of the frame's width:
-    private val SIZES = doubleArrayOf(0.078, 0.09)
+    // The image is 33 dp wide; phones are 360 to 430 dp wide. In pixels of a scan ([LumaDecoder.scanSize]):
+    private val SIZES = doubleArrayOf(8.4, 9.7)
     private const val R = 6
     private const val SIDE = 2 * R + 1
 
@@ -52,28 +52,19 @@ internal object TouchDot {
         return Shape(a, al)
     }
 
-    private val cache = HashMap<Int, Array<Array<Shape>>>()
-
     /** Per size, the shape on a grid of thirds of a pixel; [0] of each is the centred one. */
-    private fun shapes(w: Int): Array<Array<Shape>> = synchronized(cache) {
-        cache.getOrPut(w) {
-            Array(SIZES.size) { s ->
-                val steps = listOf(0.0, -0.33, 0.33)
-                Array(9) { shape(SIZES[s] * w, steps[it % 3], steps[it / 3]) }
-            }
-        }
+    private val shapes: Array<Array<Shape>> by lazy {
+        val steps = listOf(0.0, -0.33, 0.33)
+        Array(SIZES.size) { s -> Array(9) { shape(SIZES[s], steps[it % 3], steps[it / 3]) } }
     }
-
-    private val halfCache = HashMap<Int, Array<Shape>>()
 
     /** One middle size on a grid of half pixels, for the first look over the whole picture. */
-    private fun halves(w: Int): Array<Shape> = synchronized(halfCache) {
-        halfCache.getOrPut(w) { Array(4) { shape(SIZES.average() * w, (it % 2) * 0.5, (it / 2) * 0.5) } }
-    }
+    private val halves: Array<Shape> by lazy { Array(4) { shape(SIZES.average(), (it % 2) * 0.5, (it / 2) * 0.5) } }
 
     /**
      * How well "[a] plus the spot at ([cx], [cy])" gives [b]: 1 = exactly, 0 or less = no better than nothing.
-     * An even change of the whole window (a highlighted row) is left out.
+     * An even change of the whole window (a highlighted row) is left out. The spot's own pixels must have changed:
+     * a round icon whose row stops being highlighted stands out just like it, but only the row around it changed.
      */
     private fun fit(a: IntArray, b: IntArray, w: Int, h: Int, cx: Int, cy: Int, s: Shape): Double {
         // How much the ground under the spot changed (the row lights up): seen around it, where it does not reach.
@@ -89,6 +80,8 @@ internal object TouchDot {
         }
         if (gn > 0) ground /= gn
         var n = 0
+        var middle = 0
+        var same = 0
         var d1 = 0.0; var d2 = 0.0; var e1 = 0.0; var e2 = 0.0; var p1 = 0.0; var p2 = 0.0
         for (y in -R..R) {
             val yy = cy + y
@@ -101,10 +94,15 @@ internal object TouchDot {
                 val d = (b[i] - a[i]).toDouble()
                 val p = s.al[k] - s.a[k] * (a[i] + ground)
                 val e = d - p
+                if (s.a[k] > 0.5) {
+                    middle++
+                    if (abs(d) <= 2) same++
+                }
                 d1 += d; d2 += d * d; e1 += e; e2 += e * e; p1 += p; p2 += p * p
                 n++
             }
         }
+        if (same > middle * 0.7) return 0.0
         val moved = d2 - d1 * d1 / n
         if (moved / n < MIN_ENERGY || (p2 - p1 * p1 / n) / n < MIN_ENERGY) return 0.0
         return 1 - (e2 - e1 * e1 / n) / moved
@@ -114,7 +112,7 @@ internal object TouchDot {
     fun isAt(a: IntArray, b: IntArray, w: Int, h: Int, dot: DoubleArray): Boolean {
         val x = (dot[0] * w).toInt()
         val y = (dot[1] * h).toInt()
-        for (cy in y - 1..y + 1) for (cx in x - 1..x + 1) for (s in halves(w)) if (fit(a, b, w, h, cx, cy, s) >= FIT_LATER) return true
+        for (cy in y - 1..y + 1) for (cx in x - 1..x + 1) for (s in halves) if (fit(a, b, w, h, cx, cy, s) >= FIT_LATER) return true
         return false
     }
 
@@ -147,8 +145,7 @@ internal object TouchDot {
         if (a.size != b.size || a.size != w * h) return null
         // On a page that slides or opens, bits of text look like the spot everywhere: no place is better than a wrong one.
         if (moving(a, b, w, h) >= MOVING) return null
-        val all = shapes(w)
-        val halves = halves(w)
+        val all = shapes
         // The rim is one pixel thin: half a pixel off, the right place scores little more than a wrong one. So
         // the best few places are all looked at again in thirds of a pixel.
         val rough = ArrayList<Triple<Double, Int, Int>>()
@@ -182,7 +179,7 @@ internal object TouchDot {
             if (still < FIT_LATER) return null
         }
         val steps = doubleArrayOf(0.0, -0.33, 0.33)
-        val side = SIZES[size] * w * 0.75
+        val side = SIZES[size] * 0.75
         return doubleArrayOf((bx + steps[sub % 3] + 0.5) / w, (by + steps[sub / 3] + 0.5) / h, side, side, best)
     }
 }

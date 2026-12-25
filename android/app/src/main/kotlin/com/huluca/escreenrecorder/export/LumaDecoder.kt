@@ -13,15 +13,29 @@ import android.net.Uri
  * around a touch costs one seek and ~100 frames of hardware decoding.
  *
  * The brightness comes straight from the decoder's Y plane (video range 16..235 stretched to 0..255,
- * close to what [TouchScan] computes from a bitmap), box-averaged down to fit [boxW] x [boxH] with the
- * video's own aspect ratio, as the retriever's scaled frames are.
+ * close to what [TouchScan] computes from a bitmap), box-averaged down to [scanSize] with the video's own
+ * aspect ratio.
  */
 class LumaDecoder(
     ctx: Context,
     uri: Uri,
-    private val boxW: Int = TouchScan.W,
-    private val boxH: Int = TouchScan.H,
 ) : AutoCloseable {
+    companion object {
+        /**
+         * The size a [vw] x [vh] video is looked at: 108 x 240 for a phone held upright, 240 x 108 for one on
+         * its side. The nearly square inner screen of a foldable (and a tablet) is about 1.8 times as wide in
+         * real size, so it keeps more pixels: a finger's dot must stay as big as on a phone to be recognised.
+         */
+        internal fun scanSize(vw: Int, vh: Int): Pair<Int, Int> {
+            val short = minOf(vw, vh).toDouble()
+            val long = maxOf(vw, vh).toDouble()
+            val k = if (long / short >= 1.65) minOf(TouchScan.W / short, TouchScan.H / long) else WIDE_W / short
+            return maxOf(1, Math.round(vw * k).toInt()) to maxOf(1, Math.round(vh * k).toInt())
+        }
+
+        private const val WIDE_W = 216
+    }
+
     class Frame(val ms: Long, val luma: IntArray, val w: Int, val h: Int)
 
     private val ex = MediaExtractor()
@@ -115,9 +129,7 @@ class LumaDecoder(
         val vh = img.cropRect.height()
         val ox = img.cropRect.left
         val oy = img.cropRect.top
-        val k = minOf(boxW.toDouble() / vw, boxH.toDouble() / vh)
-        val w = (vw * k).toInt().coerceIn(1, boxW)
-        val h = (vh * k).toInt().coerceIn(1, boxH)
+        val (w, h) = scanSize(vw, vh)
         val out = IntArray(w * h)
         val need = (ox + vw - 1) * pix + 1
         if (line.size < need) line = ByteArray(need)
