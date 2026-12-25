@@ -326,6 +326,21 @@ class AppL10nVi extends AppL10n {
   String get markerNumber => 'Số bước';
 
   @override
+  String get markerCursor => 'Con trỏ';
+
+  @override
+  String get markerTarget => 'Hồng tâm';
+
+  @override
+  String get markerSpark => 'Tia sáng';
+
+  @override
+  String get markerStar => 'Ngôi sao';
+
+  @override
+  String get markerHeart => 'Trái tim';
+
+  @override
   String get markerColor => 'Màu';
 
   @override

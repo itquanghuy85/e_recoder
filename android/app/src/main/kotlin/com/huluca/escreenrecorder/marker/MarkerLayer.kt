@@ -242,7 +242,8 @@ class MarkerLayer(
         private fun drag(a: Live, fx: Float, fy: Float) {
             val s = a.spec
             when (s.type) {
-                MarkerType.FINGER, MarkerType.RIPPLE, MarkerType.NUMBER -> { s.x0 = fx; s.y0 = fy; s.x1 = fx; s.y1 = fy }
+                MarkerType.FINGER, MarkerType.RIPPLE, MarkerType.NUMBER, MarkerType.CURSOR, MarkerType.TARGET,
+                MarkerType.SPARK, MarkerType.STAR, MarkerType.HEART -> { s.x0 = fx; s.y0 = fy; s.x1 = fx; s.y1 = fy }
                 MarkerType.ARROW -> { s.x1 = fx; s.y1 = fy }
                 MarkerType.CIRCLE, MarkerType.RECT -> { s.x1 = fx; s.y1 = fy }
                 MarkerType.PEN -> { s.points.add(fx); s.points.add(fy) }

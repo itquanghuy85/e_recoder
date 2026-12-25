@@ -326,6 +326,21 @@ class AppL10nEn extends AppL10n {
   String get markerNumber => 'Step number';
 
   @override
+  String get markerCursor => 'Pointer';
+
+  @override
+  String get markerTarget => 'Target';
+
+  @override
+  String get markerSpark => 'Spark';
+
+  @override
+  String get markerStar => 'Star';
+
+  @override
+  String get markerHeart => 'Heart';
+
+  @override
   String get markerColor => 'Colour';
 
   @override

@@ -673,6 +673,36 @@ abstract class AppL10n {
   /// **'Số bước'**
   String get markerNumber;
 
+  /// No description provided for @markerCursor.
+  ///
+  /// In vi, this message translates to:
+  /// **'Con trỏ'**
+  String get markerCursor;
+
+  /// No description provided for @markerTarget.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồng tâm'**
+  String get markerTarget;
+
+  /// No description provided for @markerSpark.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tia sáng'**
+  String get markerSpark;
+
+  /// No description provided for @markerStar.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngôi sao'**
+  String get markerStar;
+
+  /// No description provided for @markerHeart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trái tim'**
+  String get markerHeart;
+
   /// No description provided for @markerColor.
   ///
   /// In vi, this message translates to:

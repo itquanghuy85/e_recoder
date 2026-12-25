@@ -161,7 +161,9 @@ class QuickOptions extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     w.group(t.quickGameMark, [
-                      for (final m in MarkerType.values)
+                      for (final m in MarkerType.values.where(
+                        (m) => m.inLiveTray,
+                      ))
                         w.chip(
                           'quick_tool_${m.name}',
                           markerTypeLabel(t, m),
@@ -385,6 +387,8 @@ class _Bits {
     child: ChoiceChip(
       key: ValueKey(id),
       avatar: icon == null ? null : Icon(icon, size: 18),
+      // The tick was drawn over the picture; the colour already says which one is chosen.
+      showCheckmark: icon == null,
       label: Text(label),
       selected: selected,
       onSelected: (_) => onTap(),

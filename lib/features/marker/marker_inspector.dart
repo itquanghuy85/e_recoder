@@ -12,6 +12,11 @@ String markerTypeLabel(AppL10n t, MarkerType m) => switch (m) {
   MarkerType.rect => t.markerRect,
   MarkerType.pen => t.markerPen,
   MarkerType.number => t.markerNumber,
+  MarkerType.cursor => t.markerCursor,
+  MarkerType.target => t.markerTarget,
+  MarkerType.spark => t.markerSpark,
+  MarkerType.star => t.markerStar,
+  MarkerType.heart => t.markerHeart,
 };
 
 IconData markerTypeIcon(MarkerType m) => switch (m) {
@@ -22,6 +27,11 @@ IconData markerTypeIcon(MarkerType m) => switch (m) {
   MarkerType.rect => Icons.crop_square,
   MarkerType.pen => Icons.edit,
   MarkerType.number => Icons.looks_one_outlined,
+  MarkerType.cursor => Icons.ads_click,
+  MarkerType.target => Icons.gps_fixed,
+  MarkerType.spark => Icons.flare,
+  MarkerType.star => Icons.star,
+  MarkerType.heart => Icons.favorite,
 };
 
 List<String> _colorNames(AppL10n t) => [

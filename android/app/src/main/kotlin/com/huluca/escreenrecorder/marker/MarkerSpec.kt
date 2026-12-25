@@ -7,7 +7,14 @@ enum class MarkerType(val wire: String) {
     CIRCLE("circle"),
     RECT("rect"),
     PEN("pen"),
-    NUMBER("number");
+    NUMBER("number"),
+
+    // New kinds go last: the app stores the default kind by its place in this order.
+    CURSOR("cursor"),
+    TARGET("target"),
+    SPARK("spark"),
+    STAR("star"),
+    HEART("heart");
 
     companion object {
         fun of(wire: String?) = values().firstOrNull { it.wire == wire } ?: FINGER
@@ -20,7 +27,8 @@ enum class MarkerType(val wire: String) {
  * drawn live on screen, rendered to bitmaps for the editor preview and burned in on export.
  *
  * Geometry per type
- *  - FINGER / RIPPLE / NUMBER: (x0, y0) is the anchor (fingertip / centre).
+ *  - FINGER / RIPPLE / NUMBER / CURSOR / TARGET / SPARK / STAR / HEART: (x0, y0) is the anchor
+ *    (fingertip / pointer tip / centre).
  *  - ARROW: (x0, y0) tail, (x1, y1) head (the target).
  *  - CIRCLE / RECT: (x0, y0)-(x1, y1) bounding box.
  *  - PEN: [points] as x,y pairs.

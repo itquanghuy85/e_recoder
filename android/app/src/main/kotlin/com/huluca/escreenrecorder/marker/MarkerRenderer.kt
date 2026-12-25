@@ -12,9 +12,11 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * The single place where markers are drawn: live overlay, editor previews and export all call
@@ -39,6 +41,20 @@ object MarkerRenderer {
         PathParser.createPathFromPathData(
             "M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26c-.17-.07-.35-.11-.54-.11H13v-6c0-.83-.67-1.5-1.5-1.5S10 6.67 10 7.5v10.74l-3.43-.72c-.08-.01-.15-.03-.24-.03-.31 0-.59.13-.79.33l-.79.8 4.94 4.94c.27.27.65.44 1.06.44h6.79c.75 0 1.33-.55 1.44-1.28l.75-5.27c.01-.07.02-.14.02-.2 0-.62-.38-1.16-.91-1.38z",
         )
+    }
+
+    // Material "star" and "favorite" glyphs (Apache-2.0), and a computer's arrow pointer with its tip at (0, 0).
+    private val starPath: Path by lazy {
+        PathParser.createPathFromPathData("M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z")
+    }
+    private val heartPath: Path by lazy {
+        PathParser.createPathFromPathData(
+            "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 " +
+                "19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
+        )
+    }
+    private val cursorPath: Path by lazy {
+        PathParser.createPathFromPathData("M0 0L0 21.5L5.1 16.9L8.4 24.6L12.2 23L8.9 15.5L15.7 15.5z")
     }
 
     fun haloColor(color: Int): Int {
@@ -85,6 +101,8 @@ object MarkerRenderer {
             MarkerType.FINGER -> 78f
             MarkerType.RIPPLE -> 36f + halo
             MarkerType.NUMBER -> 22f + halo
+            MarkerType.CURSOR -> 58f
+            MarkerType.TARGET, MarkerType.SPARK, MarkerType.STAR, MarkerType.HEART -> 36f + halo
             MarkerType.ARROW -> hypot((s.x0 - s.x1) * w, (s.y0 - s.y1) * h) / u + 14f + halo
             MarkerType.CIRCLE, MarkerType.RECT ->
                 hypot(abs(s.x1 - s.x0) * w, abs(s.y1 - s.y0) * h) / (2 * u) + halo + 10f
@@ -121,6 +139,11 @@ object MarkerRenderer {
             MarkerType.FINGER -> drawFinger(c, tint, halo, press, phaseMs)
             MarkerType.RIPPLE -> drawRipple(c, tint, haloPaintColor, t, press, phaseMs)
             MarkerType.NUMBER -> drawNumber(c, s, tint, halo, phaseMs)
+            MarkerType.CURSOR -> drawCursor(c, tint, halo, press, phaseMs)
+            MarkerType.TARGET -> drawTarget(c, tint, haloPaintColor, t, press, phaseMs)
+            MarkerType.SPARK -> drawSpark(c, tint, haloPaintColor, t, phaseMs)
+            MarkerType.STAR -> drawBadge(c, starPath, tint, halo, haloPaintColor, 2.15f, 0.04f, press, phaseMs)
+            MarkerType.HEART -> drawBadge(c, heartPath, tint, halo, haloPaintColor, 1.95f, 0.08f, press, phaseMs)
             MarkerType.ARROW -> drawArrow(c, s, tint, w, h, u, haloPaintColor, t, phaseMs)
             MarkerType.CIRCLE, MarkerType.RECT -> drawFrame(c, s, tint, w, h, u, haloPaintColor, t, phaseMs)
             MarkerType.PEN -> drawPen(c, s, tint, w, h, u, haloPaintColor, t, phaseMs)
@@ -185,6 +208,98 @@ object MarkerRenderer {
         }
         val y = -(p.ascent() + p.descent()) / 2f
         c.drawText(s.number.toString(), 0f, y, p)
+    }
+
+    /** A glossy filled shape: the halo outline, a light-to-deep gradient, a shine on its upper left. */
+    private fun glossy(c: Canvas, path: Path, tint: Water.Tint, halo: Int, scale: Float, size: Float) {
+        c.drawPath(path, stroke(Color.argb(170, Color.red(halo), Color.green(halo), Color.blue(halo)), HALO_U * 2 / scale))
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                size * 0.25f, 0f, size * 0.75f, size,
+                intArrayOf(tint.light, tint.mid, tint.deep), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+            )
+        })
+        c.save()
+        c.clipPath(path)
+        c.drawOval(RectF(0f, -size * 0.1f, size * 0.65f, size * 0.42f), Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, size * 0.4f, size * 0.42f,
+                intArrayOf(Color.argb(150, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP,
+            )
+        })
+        c.restore()
+    }
+
+    /** A computer's pointer whose tip is on the target, over the same spreading rings as the finger. */
+    private fun drawCursor(c: Canvas, tint: Water.Tint, halo: Int, press: Float, phaseMs: Float) {
+        Water.pool(c, tint, 34f, 1f)
+        Water.rings(c, tint, halo, phaseMs, count = 2, r0 = 7f, r1 = 32f, widthMax = 2.8f, alpha = 0.9f)
+        val sc = 1.75f * (1f - 0.1f * press)
+        c.save()
+        c.scale(sc, sc)
+        glossy(c, cursorPath, tint, halo, sc, 24f)
+        c.restore()
+    }
+
+    /** A sight: a ring, four ticks that close in and out, and a dot. The target itself stays visible. */
+    private fun drawTarget(c: Canvas, tint: Water.Tint, haloColor: Int, t: Float, press: Float, phaseMs: Float) {
+        val w = 1.6f + t * 0.35f
+        val r = 19f * (1f - 0.12f * press)
+        val near = 13f + 2f * Water.breathe(phaseMs)
+        fun sight(p: Paint) {
+            c.drawCircle(0f, 0f, r, p)
+            for (k in 0..3) {
+                val dx = if (k % 2 == 0) (1f - k) else 0f
+                val dy = if (k % 2 == 1) (2f - k) else 0f
+                c.drawLine(dx * near, dy * near, dx * (near + 14f), dy * (near + 14f), p)
+            }
+        }
+        Water.pool(c, tint, 24f, 0.7f)
+        sight(stroke(haloColor, w + HALO_U * 1.6f))
+        sight(Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = w; strokeCap = Paint.Cap.ROUND
+            shader = Water.turning(tint, 0f, 0f, phaseMs)
+        })
+        c.drawCircle(0f, 0f, 5.4f, fill(haloColor))
+        Water.sphere(c, tint, 0f, 0f, 4.2f)
+    }
+
+    /** A click: rays that shoot out of the point again and again, and a drop in the middle. */
+    private fun drawSpark(c: Canvas, tint: Water.Tint, haloColor: Int, t: Float, phaseMs: Float) {
+        val w = 1.8f + t * 0.4f
+        // Never quite gone, so a still picture taken at any moment shows the rays.
+        val f = 0.5f + 0.5f * Water.breathe(phaseMs)
+        Water.pool(c, tint, 34f, 0.9f)
+        fun rays(p: (Boolean) -> Paint) {
+            for (k in 0 until 8) {
+                val long = k % 2 == 0
+                val a = Math.PI * k / 4 - Math.PI / 2
+                val from = 12f + 3f * f
+                val to = from + (if (long) 9f else 5f) + 6f * f
+                c.drawLine(cos(a).toFloat() * from, sin(a).toFloat() * from, cos(a).toFloat() * to, sin(a).toFloat() * to, p(long))
+            }
+        }
+        val under = stroke(haloColor, w + HALO_U * 1.6f)
+        rays { under }
+        val long = stroke(tint.mid, w)
+        val short = stroke(tint.light, w)
+        rays { if (it) long else short }
+        c.drawCircle(0f, 0f, 8.2f, fill(haloColor))
+        Water.sphere(c, tint, 0f, 0f, 6.6f)
+    }
+
+    /** A star or a heart, centred on the target, that swells a little in time with its rings. */
+    private fun drawBadge(
+        c: Canvas, path: Path, tint: Water.Tint, halo: Int, haloColor: Int,
+        size: Float, beat: Float, press: Float, phaseMs: Float,
+    ) {
+        Water.rings(c, tint, haloColor, phaseMs, count = 2, r0 = 19f, r1 = 34f, widthMax = 2.2f, alpha = 0.75f)
+        val sc = size * (1f + beat * Water.breathe(phaseMs)) * (1f - 0.08f * press)
+        c.save()
+        c.scale(sc, sc)
+        c.translate(-12f, -12f)
+        glossy(c, path, tint, halo, sc, 24f)
+        c.restore()
     }
 
     private fun drawArrow(c: Canvas, s: MarkerSpec, tint: Water.Tint, w: Float, h: Float, u: Float, haloColor: Int, t: Float, phaseMs: Float) {
@@ -377,6 +492,18 @@ object MarkerRenderer {
                 }
                 c.drawText("1", 0f, -(p.ascent() + p.descent()) / 2f, p)
             }
+            MarkerType.CURSOR -> { c.translate(-7f, -11f); c.scale(0.9f, 0.9f); c.drawPath(cursorPath, fill(color)) }
+            MarkerType.TARGET -> {
+                c.drawCircle(0f, 0f, 7f, stroke(color, sw))
+                c.drawCircle(0f, 0f, 2f, fill(color))
+                for (k in 0..3) { c.drawLine(0f, -7f, 0f, -11f, stroke(color, sw)); c.rotate(90f) }
+            }
+            MarkerType.SPARK -> {
+                c.drawCircle(0f, 0f, 3f, fill(color))
+                for (k in 0..7) { c.drawLine(0f, -6.5f, 0f, if (k % 2 == 0) -11f else -9f, stroke(color, sw)); c.rotate(45f) }
+            }
+            MarkerType.STAR -> { c.translate(-12f, -12f); c.drawPath(starPath, fill(color)) }
+            MarkerType.HEART -> { c.translate(-12f, -12f); c.drawPath(heartPath, fill(color)) }
         }
         c.restore()
     }

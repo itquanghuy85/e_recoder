@@ -9,7 +9,16 @@ enum MarkerType {
   circle,
   rect,
   pen,
-  number;
+  number,
+  // New kinds go last: settings keep the default kind by its index.
+  cursor,
+  target,
+  spark,
+  star,
+  heart;
+
+  /// Whether the floating tray has a button for it while recording (it has room for seven).
+  bool get inLiveTray => index <= number.index;
 
   String get wire => name;
   static MarkerType of(String? s) => MarkerType.values.firstWhere(
