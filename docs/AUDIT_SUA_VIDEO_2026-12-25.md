@@ -109,5 +109,5 @@ Video người dùng báo lỗi: `ESR_20261225_223112` (Z Fold8 Ultra, app Quả
 
 **Sửa:** `TouchDot` có thêm mẫu One UI (đo trên nền trắng, xanh, chữ). `scrolledAtOnce`: chấm còn đứng yên thì bàn phím trượt xuống không phải là vuốt (bấm "Xác nhận" bị coi là vuốt).
 
-- `TEST_VERIFIED` với hình của 7 video Z Fold (đếm bằng bộ dò chạy trên máy tính): `225314` 7 -> 17 lần chạm có chỗ; `012940` 20 -> 31; ba video có chấm khác không đổi, `213506` thêm một cú vuốt; `223112` (một ứng dụng) vẫn 0. Kotlin 184 đạt.
+- `TEST_VERIFIED` với hình của 7 video Z Fold (đếm bằng bộ dò chạy trên máy tính): `225314` 7 -> 18 lần chạm có chỗ; `012940` 20 -> 31; ba video có chấm khác không đổi, `213506` thêm một cú vuốt; `223112` (một ứng dụng) vẫn 0. Kotlin 184 đạt.
 - `NOT RUN`: máy Samsung khác (S25 Ultra), màn trong Z Fold với bản mới, chưa bấm tìm lại trên video cũ ngay trong app.
