@@ -101,4 +101,13 @@ Video người dùng báo lỗi: `ESR_20261225_223112` (Z Fold8 Ultra, app Quả
 
 - `TEST_VERIFIED`: `CleanModeTouchesTest` mới; Flutter 637, Kotlin 180 đạt; analyze sạch.
 - **Đính chính:** lần quay toàn màn hình "7/7 dấu đúng tab" ở trên chỉ đúng về chỗ đặt dấu. Trong chính video đó, bấm "Trang chủ" ở cuối app KHÔNG đổi tab (vẫn ở Kho): đó là lỗi này, lúc ấy đã bỏ sót.
-- `NOT RUN`: chưa thử bản sửa trên máy (không máy nào cắm); chưa xem video mới của người dùng, nên ca "có lúc không thấy dấu" chưa rõ nguyên nhân.
+- `RUNTIME_VERIFIED` (Z Fold, màn ngoài, bản cuối, quay toàn màn hình): Trang chủ, Bán hàng, Sửa chữa, Trang chủ, Kho, Thêm, (quay lại), Bán hàng, Trang chủ: 8/8 dấu đúng tab, 8/8 lần tab đổi thật.
+
+### "Có lúc không thấy nhận dấu" (video người dùng `ESR_20261226_225314`, toàn màn hình)
+
+**Nguyên nhân:** chấm chạm của One UI khác chấm Android gốc: ruột trắng đều 60%, viền xanh gần đặc dày 1 dp. Trên nền trắng chỉ còn cái viền, mẫu cũ của `TouchDot` không khớp nên bỏ (thẻ, menu, nút X, ⋯). Đã loại trừ giả thuyết "chấm hiện dần qua nhiều khung 120 hình/giây": so với khung cách 25-60 ms không thêm được lần nào.
+
+**Sửa:** `TouchDot` có thêm mẫu One UI (đo trên nền trắng, xanh, chữ). `scrolledAtOnce`: chấm còn đứng yên thì bàn phím trượt xuống không phải là vuốt (bấm "Xác nhận" bị coi là vuốt).
+
+- `TEST_VERIFIED` với hình của 7 video Z Fold (đếm bằng bộ dò chạy trên máy tính): `225314` 7 -> 17 lần chạm có chỗ; `012940` 20 -> 31; ba video có chấm khác không đổi, `213506` thêm một cú vuốt; `223112` (một ứng dụng) vẫn 0. Kotlin 184 đạt.
+- `NOT RUN`: máy Samsung khác (S25 Ultra), màn trong Z Fold với bản mới, chưa bấm tìm lại trên video cũ ngay trong app.
