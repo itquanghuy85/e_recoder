@@ -46,5 +46,4 @@
     <string name="bar_pick_tool">Chọn dấu (tạm dừng khi chọn)</string>
     <string name="bar_pick_done">Xong chọn dấu</string>
     <string name="notif_action_mark">Đánh dấu</string>
-    <string name="hot_corner_desc">Vùng đánh dấu ẩn</string>
 </resources>

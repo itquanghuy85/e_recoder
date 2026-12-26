@@ -39,7 +39,6 @@ Lưu ý máy Oppo/ColorOS:
 | g2_marker_gallery | G2 | Xem thử 7 công cụ dấu, nền sáng/tối |
 | g2_live_markers | G2 | Quay thật bằng chấm nhỏ: chọn dấu trước, đổi công cụ qua khay (tự tạm dừng), mũi tên, chạm, số bước, hoàn tác |
 | g5_dot_mode | G6 | Chỉ còn 1 chấm khi quay; bấm chấm → chạm chỗ → tự thoát; nhấn giữ mở thanh; khay tạm dừng quay |
-| g6_clean_mode | G6 | Quay sạch: vùng ẩn → cú chạm bị nuốt → bấm thật; editor có sẵn 3 dấu |
 | g7_auto_direct | G6 | Quay sạch → editor → tab Tự động (phóng to, đánh số, tua đoạn đứng yên) → hoàn tác một lần → xuất |
 | g3_editor | G3 | Quay clip mẫu → mở editor → cắt, tốc độ, dấu, chữ, che, phóng → xuất 480p |
 | e1_edit_core / e2_overlays / e2b_crop_rotate / e2_pick_probe / e3_motion / e4_audio / e7_background | E1–E7 | Trình dựng chuyên nghiệp: cắt/ghép, lớp phủ, cắt-xoay, chuyển động, âm thanh (nhạc từ trình chọn), xuất nền. Chạy gộp: `scripts/qa/run_editor_batch.ps1` (xác minh file xuất bằng `verify_export.ps1`). Cần `scripts/qa/push_test_media.ps1` trước |

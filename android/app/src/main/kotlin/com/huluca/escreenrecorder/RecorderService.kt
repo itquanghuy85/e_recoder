@@ -23,10 +23,8 @@ import com.huluca.escreenrecorder.overlay.ControlBar
 import com.huluca.escreenrecorder.marker.MarkerSpec
 import com.huluca.escreenrecorder.overlay.CountdownOverlay
 import com.huluca.escreenrecorder.overlay.Haptics
-import com.huluca.escreenrecorder.overlay.HotCorner
 import com.huluca.escreenrecorder.overlay.TouchWatcher
 import com.huluca.escreenrecorder.overlay.MarkDot
-import com.huluca.escreenrecorder.overlay.ShakeDetector
 import com.huluca.escreenrecorder.overlay.formatClock
 import com.huluca.escreenrecorder.overlay.timecodeTypeface
 import java.io.File
@@ -39,9 +37,7 @@ class RecorderService : Service(), ControlBar.Listener {
     private var bar: ControlBar? = null
     private var layer: MarkerLayer? = null
     private var dot: MarkDot? = null
-    private var corner: HotCorner? = null
     private var watcher: TouchWatcher? = null
-    private var shake: ShakeDetector? = null
     private var countdown: CountdownOverlay? = null
     private var config: RecConfig? = null
     private var pausedByPicker = false
@@ -176,12 +172,13 @@ class RecorderService : Service(), ControlBar.Listener {
     }
 
     /**
-     * Clean mode: nothing is drawn. An invisible corner (or a shake, or the notification action)
+     * Clean mode: nothing is drawn and nothing takes a touch from the recorded app. (An invisible corner
+     * used to sit bottom-left, over the first tab of most apps: that tab did not answer, and the NEXT
+     * press was swallowed and became a wrong mark.) Only "Mark" in the notification
      * arms the layer; the next touch is recorded as a marker with its video time and the editor
      * draws it afterwards.
      */
     private fun startClean(config: RecConfig) {
-        corner = HotCorner(this, config.markCorner) { arm() }.also { it.show() } // below the layer
         val l = MarkerLayer(
             this, config,
             object : MarkerLayer.Listener {
@@ -194,7 +191,6 @@ class RecorderService : Service(), ControlBar.Listener {
         )
         l.show()
         layer = l
-        if (config.armShake) shake = ShakeDetector(this) { arm() }.also { it.start() }
         if (config.watchTouches) {
             watcher = TouchWatcher(this) { eventUptimeMs -> addTouch(eventUptimeMs) }.also { it.show() }
         }
@@ -393,11 +389,9 @@ class RecorderService : Service(), ControlBar.Listener {
     }
 
     private fun hideOverlays() {
-        shake?.stop(); shake = null
         bar?.hide(); bar = null
         dot?.hide(); dot = null
         layer?.hide(); layer = null
-        corner?.hide(); corner = null
         watcher?.hide(); watcher = null
     }
 

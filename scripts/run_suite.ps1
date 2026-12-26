@@ -4,7 +4,7 @@ param(
     "g0_smoke", "g1_record", "g1_library", "g1_no_bar",
     "g2_marker_gallery", "g2_live_markers",
     "g3_editor", "g3_gif", "g3_join", "g3_project",
-    "g4_onboarding", "g5_dot_mode", "g6_clean_mode", "g7_auto_direct"
+    "g4_onboarding", "g5_dot_mode", "g7_auto_direct"
   )
 )
 # Accepts -Flows a,b,c even through "powershell -File" (which passes one string).

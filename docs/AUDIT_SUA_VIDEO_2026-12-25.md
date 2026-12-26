@@ -88,3 +88,17 @@ Video người dùng báo lỗi: `ESR_20261225_223112` (Z Fold8 Ultra, app Quả
 - `RUNTIME_VERIFIED` (Z Fold, bản mới): quay một ứng dụng, chuyển tab trong Quản Lý Shop (7 lần chạm, 3 lần quay lại): nghe 10, đặt 0 dấu, không còn dấu sai.
 - `RUNTIME_VERIFIED` (Z Fold màn ngoài, bản dò mới): cùng kịch bản, quay toàn màn hình: nghe 10, đặt 7 dấu. Xem hình video đã xuất: 7/7 dấu đúng tab (Thêm, Bán hàng, Thêm, Sửa chữa, Kho, Thêm, Trang chủ); 3 lần quay lại không có dấu.
 - `NOT RUN`: câu báo mới chưa xem trên máy; chưa chạy lại video A55 với luật mới; màn trong của Z Fold.
+
+### Quay sạch: tab đầu "bấm có rung nhưng không ăn", dấu sai (26/12, người dùng báo)
+
+**Nguyên nhân (`CODE_OBSERVED`):** quay sạch luôn đặt một ô ẩn 56 dp ở góc dưới trái (`HotCorner`, có từ kiểu đánh dấu tay cũ), kể cả "Tự động sau khi quay" và "Không dấu"; trong app không có chỗ tắt.
+
+1. Bấm tab đầu (Trang chủ) trúng ô ẩn: máy rung, app bên dưới không nhận.
+2. Lần chạm kế tiếp (Bán hàng) bị lớp dấu nuốt: máy rung, app không nhận, và ghi thành một dấu ở chỗ không có gì xảy ra.
+3. Từ lần sau nữa mới bấm được.
+
+**Sửa:** bỏ `HotCorner` và `ShakeDetector` (lắc máy cũng bắt lần chạm kế tiếp). Chỉ nút "Đánh dấu" trong thông báo còn bắt một lần chạm. Bỏ câu hướng dẫn "chạm vùng ẩn" và kịch bản `g6_clean_mode`.
+
+- `TEST_VERIFIED`: `CleanModeTouchesTest` mới; Flutter 637, Kotlin 180 đạt; analyze sạch.
+- **Đính chính:** lần quay toàn màn hình "7/7 dấu đúng tab" ở trên chỉ đúng về chỗ đặt dấu. Trong chính video đó, bấm "Trang chủ" ở cuối app KHÔNG đổi tab (vẫn ở Kho): đó là lỗi này, lúc ấy đã bỏ sót.
+- `NOT RUN`: chưa thử bản sửa trên máy (không máy nào cắm); chưa xem video mới của người dùng, nên ca "có lúc không thấy dấu" chưa rõ nguyên nhân.

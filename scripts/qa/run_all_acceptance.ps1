@@ -107,7 +107,6 @@ $groups = [ordered]@{
     "g2_marker_gallery",
     "g2_live_markers",
     "g5_dot_mode",
-    "g6_clean_mode",
     "g7_auto_direct",
     "ux_modes_record",
     "ux_mark_timing"
@@ -200,7 +199,7 @@ foreach ($groupName in $groups.Keys) {
   foreach ($f in $flows) {
     $total++
     $extra = ""
-    if (@("g7_auto_direct","g5_dot_mode","g6_clean_mode","ux_real_user","ux_mark_timing","ux_modes_record") -contains $f) {
+    if (@("g7_auto_direct","g5_dot_mode","ux_real_user","ux_mark_timing","ux_modes_record") -contains $f) {
       $extra = "-e OTHER_APP=$OtherApp"
     }
     Run-OneFlow -Group $groupName -FlowName $f -ExtraArgs $extra

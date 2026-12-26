@@ -46,5 +46,4 @@
     <string name="bar_pick_tool">Choose marker (pauses while open)</string>
     <string name="bar_pick_done">Done choosing</string>
     <string name="notif_action_mark">Mark</string>
-    <string name="hot_corner_desc">Hidden marker zone</string>
 </resources>

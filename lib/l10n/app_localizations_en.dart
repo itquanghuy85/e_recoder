@@ -156,7 +156,7 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get recordingHintClean =>
-      'Open the app you want to record. Touch the hidden corner, touch where you are about to press (the phone buzzes), then press for real.\nTo STOP: pull down the notification shade, open the “Recording the screen” notification and tap Stop (or come back to this app).';
+      'Open the app you want to record and use it as usual.\nTo STOP: pull down the notification shade, open the “Recording the screen” notification and tap Stop (or come back to this app).';
 
   @override
   String get recordingHintCleanAuto =>

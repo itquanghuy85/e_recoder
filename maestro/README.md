@@ -66,7 +66,6 @@ Kết quả ghi vào `test-results\all_acceptance\results.csv` (cột: `group,fl
 | `g2_marker_gallery.yaml` | 7 công cụ dấu, nền sáng/tối | |
 | `g2_live_markers.yaml` | Quay thật bằng chấm nhỏ, đổi công cụ qua khay | |
 | `g5_dot_mode.yaml` | Chỉ còn 1 chấm khi quay; nhấn giữ mở thanh điều khiển | ✅ |
-| `g6_clean_mode.yaml` | Quay sạch (không gì trên màn hình), dấu vào editor | ✅ |
 | `g7_auto_direct.yaml` | Quay sạch → editor → tự động (phóng to, đánh số, tua đoạn đứng yên) → xuất | ✅ |
 | `ux_modes_record.yaml` | Ba chế độ quay (Hướng dẫn / Game / Quay thường) giữ cài đặt riêng | ✅ |
 | `ux_mark_timing.yaml` | Dấu không bao giờ đậm cùng lúc; dấu mất trước màn mới | ✅ |
