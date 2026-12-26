@@ -116,6 +116,12 @@ class MainActivity : FlutterActivity() {
                 DiagLog.log("dart", call.argument<String>("msg") ?: "")
                 result.success(null)
             }
+            // A video is playing in the app: the phone must not dim or lock meanwhile (lib/core/screen_awake.dart).
+            "keepScreenOn" -> {
+                val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                if (call.argument<Boolean>("on") == true) window.addFlags(flag) else window.clearFlags(flag)
+                result.success(null)
+            }
             "start" -> start(call, result)
             "stop" -> { sendToService(RecorderService.ACTION_STOP); result.success(null) }
             "pause" -> { sendToService(RecorderService.ACTION_PAUSE); result.success(null) }

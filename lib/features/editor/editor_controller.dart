@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show PlatformException;
 
 import '../../core/diag.dart';
 import '../../core/native_recorder.dart';
+import '../../core/screen_awake.dart';
 import '../marker/marker_spec.dart';
 import '../marker/marker_timing.dart';
 import 'auto_director.dart';
@@ -804,6 +805,7 @@ class EditorController extends ChangeNotifier {
   void setPlaying(bool v) {
     if (playing == v) return;
     playing = v;
+    ScreenAwake.set(this, v);
     notifyListeners();
   }
 
@@ -2535,6 +2537,7 @@ class EditorController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    ScreenAwake.set(this, false);
     playhead.dispose();
     // A voice-over still recording must not outlive the screen.
     if (recordingVoice) unawaited(native.stopVoice());

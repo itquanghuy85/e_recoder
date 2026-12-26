@@ -4,6 +4,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../core/formatters.dart';
 import '../../core/native_recorder.dart';
+import '../../core/screen_awake.dart';
 import '../../core/video_source.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
@@ -39,12 +40,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           if (mounted) setState(() => _failed = true);
         });
     _c.addListener(() {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      ScreenAwake.set(this, _c.value.isPlaying);
+      setState(() {});
     });
   }
 
   @override
   void dispose() {
+    ScreenAwake.set(this, false);
     _c.dispose();
     super.dispose();
   }

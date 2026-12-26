@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-12-26] Giữ màn hình sáng khi phát video
+
+- `lib/core/screen_awake.dart` + lệnh native `keepScreenOn` (cờ `FLAG_KEEP_SCREEN_ON`, không cần quyền): sáng khi đang phát ở màn xem video, màn kết quả, trình sửa (kể cả toàn màn hình); tạm dừng, hết video hoặc thoát thì theo giờ tắt của máy.
+- `TEST_VERIFIED`: `test/screen_awake_test.dart`; Flutter 641, Kotlin 184 đạt. `RUNTIME_VERIFIED` (CPH2237): khoá giữ sáng của hệ thống có khi phát, mất khi tạm dừng/hết video/thoát ở màn xem video; có khi phát và mất khi thoát ở trình sửa.
+- `NOT RUN`: Z Fold (chưa cắm); màn kết quả và toàn màn hình (dùng chung bộ điều khiển với trình sửa) chưa bấm riêng trên máy.
+
 ## [2026-11-14] Kéo dòng thời gian khi đang phát, đọc chữ thành giọng, thiết lập xuất của tôi, xem trước chuyển cảnh
 
 - **Kéo dòng thời gian khi đang phát (người dùng báo):** trước đây phải dừng video mới kéo được vì trình phát liên tục kéo đầu phát về chỗ đang phát. Giờ chạm kéo là tạm dừng, nhả tay thì phát tiếp từ chỗ mới. Test `test/timeline_scrub_test.dart`.
