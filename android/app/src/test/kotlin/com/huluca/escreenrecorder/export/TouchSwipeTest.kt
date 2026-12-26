@@ -57,6 +57,20 @@ class TouchSwipeTest {
         }
     }
 
+    /** The spot of One UI on a Z Fold8 (26/12): an even see-through white disc, a thin and almost solid blue rim. */
+    private fun IntArray.oneUiSpot(cx: Double, cy: Double) = apply {
+        for (y in 0 until h) for (x in 0 until w) {
+            if (hypot(x - cx, y - cy) > 4) continue
+            var sum = 0.0
+            for (sy in 0..7) for (sx in 0..7) {
+                val r = hypot(x + sx / 8.0 - 0.4375 - cx, y + sy / 8.0 - 0.4375 - cy)
+                val (a, l) = if (r <= 2.35) 0.595 to 255 else if (r <= 2.65) 0.93 to 200 else 0.0 to 0
+                sum += this[y * w + x] * (1 - a) + l * a
+            }
+            this[y * w + x] = (sum / 64).toInt()
+        }
+    }
+
     private fun film(draw: (Long) -> IntArray) = (0L..4000L step 33).map { LumaDecoder.Frame(it, draw(it), w, h) }
 
     private fun picture(p: (Int, Int) -> Int) = IntArray(w * h) { p(it % w, it / w) }
@@ -131,6 +145,37 @@ class TouchSwipeTest {
         }
         assertSwipe(frames)
     }
+
+    // ---- the dot of newer Samsung phones ----
+
+    @Test
+    fun `a Samsung dot on a white card is a tap, in its place`() {
+        val frames = film { ms -> IntArray(w * h) { 254 }.also { if (ms in 1040..1140) it.oneUiSpot(57.0, 99.3) } }
+        assertTap(frames)
+        val r = locate(frames).first()
+        assertEquals(57.5 / w, r["x"] as Double, 0.01)
+        assertEquals(99.8 / h, r["y"] as Double, 0.01)
+    }
+
+    @Test
+    fun `a Samsung dot on text and on a dark button is a tap`() {
+        assertTap(film { ms -> picture(list).also { if (ms in 1040..1140) it.oneUiSpot(57.0, 99.3) } })
+        assertTap(film { ms -> IntArray(w * h) { 85 }.also { if (ms in 1040..1140) it.oneUiSpot(57.0, 99.3) } })
+    }
+
+    @Test
+    fun `a Samsung dot carried away over white is a swipe`() = assertSwipe(
+        film { ms -> IntArray(w * h) { 254 }.also { if (ms in 1040..1500) it.oneUiSpot(57.0, 160.0 - moved(ms, 1100, 4.0)) } },
+    )
+
+    @Test
+    fun `a keyboard that slides away while the dot stands still is a tap`() = assertTap(
+        (0L..3000L step 11).map { ms ->
+            val s = if (ms < 1090) 0 else minOf(90, ((ms - 1090) / 11 + 1).toInt() * 3)
+            val pic = picture { x, y -> if (y < 110) still(x, y) else if (y < 110 + s) 235 else list(x, y - s) }
+            LumaDecoder.Frame(ms, pic.also { if (ms in 1003..1130) it.oneUiSpot(54.0, 80.0) }, w, h)
+        },
+    )
 
     // ---- things that look like the dot ----
 

@@ -385,7 +385,7 @@ object TouchScan {
             // finger's dot in the picture, the dot says it: a swipe carries it away, a tap leaves it in place. A page
             // that opens at once is then no swipe, only one that scrolls up or down that early is.
             val quick = changeMs in (t + 1)..(t + SWIPE_CHANGE_MS)
-            val swipe = travelled || (if (fromDot) scrolledAtOnce(frames, before, dotMs) else quick) ||
+            val swipe = travelled || (if (fromDot) scrolledAtOnce(frames, before, dotMs, spot) else quick) ||
                 (spot == null && isScroll(frames, t))
             // Not a finger's dot, and not one that is moving away either: the place is not known.
             if (fromDot && !finger && !swipe) {
@@ -410,13 +410,15 @@ object TouchScan {
     }
 
     /** The page moved up or down as one piece, and further still later, while a tap's finger would not be up yet. */
-    private fun scrolledAtOnce(frames: List<LumaDecoder.Frame>, base: LumaDecoder.Frame, dotMs: Long): Boolean {
+    private fun scrolledAtOnce(frames: List<LumaDecoder.Frame>, base: LumaDecoder.Frame, dotMs: Long, dot: DoubleArray?): Boolean {
         var far = 0
         for (f in frames) {
             if (f.ms <= dotMs || f.ms > dotMs + SWIPE_CHANGE_MS || f.w != base.w || f.h != base.h) continue
             if (changedBlocks(base.luma, f.luma, f.w, f.h) < SCREEN_CHANGE) continue
             val s = shiftOf(base.luma, f.luma, f.w, f.h) ?: continue
             if (s[1] == 0) continue
+            // A keyboard sliding away under a finger that has not moved ("Confirm" pressed) is not a scroll.
+            if (dot != null && TouchDot.isAt(base.luma, f.luma, f.w, f.h, dot)) continue
             if (far != 0 && s[1] * far > 0 && abs(s[1]) > abs(far)) return true
             if (far == 0) far = s[1]
         }
