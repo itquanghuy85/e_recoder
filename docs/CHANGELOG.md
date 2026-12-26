@@ -4,7 +4,8 @@
 
 - `lib/core/screen_awake.dart` + lệnh native `keepScreenOn` (cờ `FLAG_KEEP_SCREEN_ON`, không cần quyền): sáng khi đang phát ở màn xem video, màn kết quả, trình sửa (kể cả toàn màn hình); tạm dừng, hết video hoặc thoát thì theo giờ tắt của máy.
 - `TEST_VERIFIED`: `test/screen_awake_test.dart`; Flutter 641, Kotlin 184 đạt. `RUNTIME_VERIFIED` (CPH2237): khoá giữ sáng của hệ thống có khi phát, mất khi tạm dừng/hết video/thoát ở màn xem video; có khi phát và mất khi thoát ở trình sửa.
-- `NOT RUN`: Z Fold (chưa cắm); màn kết quả và toàn màn hình (dùng chung bộ điều khiển với trình sửa) chưa bấm riêng trên máy.
+- `RUNTIME_VERIFIED` (Z Fold, bản 1.2.4+8, màn xem video): khoá giữ sáng còn sau 50 giây phát không chạm (máy đặt tắt sau 30 giây), mất khi thoát. Máy đang bật "luôn sáng khi cắm sạc" nên chưa thấy tận mắt khi rút cáp.
+- `NOT RUN`: màn kết quả và toàn màn hình (dùng chung bộ điều khiển với trình sửa) chưa bấm riêng trên máy.
 
 ## [2026-11-14] Kéo dòng thời gian khi đang phát, đọc chữ thành giọng, thiết lập xuất của tôi, xem trước chuyển cảnh
 
